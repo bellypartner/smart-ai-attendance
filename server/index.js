@@ -299,8 +299,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       LEFT JOIN users m ON m.id = u.manager_id
       WHERE u.org_id = $1
         AND u.role NOT IN ('super_admin')
-        AND u.is_active = true
-        AND u.status NOT IN ('relieved','terminated')
+        ${(req.query.include_inactive === '1' || req.query.include_inactive === 'true') ? '' : "AND u.is_active = true AND u.status NOT IN ('relieved','terminated')"}
         ${req.user.role === 'branch_admin' ? "AND u.branch_id = '" + req.user.branch_id + "'" : ''}
       ORDER BY u.name
     `, [oid]);
@@ -347,7 +346,16 @@ app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), a
     );
     res.json(rows[0]);
   } catch (e) {
-    if (e.message.includes('unique')) res.status(400).json({ error: 'Phone number already exists' });
+    if (e.message.includes('unique')) {
+      try {
+        const { rows: ex } = await db('SELECT name, status, is_active FROM users WHERE phone=$1 LIMIT 1', [req.body.phone]);
+        if (ex[0]) {
+          const gone = ex[0].is_active === false ? 'removed' : ex[0].status;
+          return res.status(400).json({ error: `Phone already exists: ${ex[0].name} (${gone}). Open Staff > Inactive and tap Reinstate instead of adding again.` });
+        }
+      } catch (_) {}
+      res.status(400).json({ error: 'Phone number already exists' });
+    }
     else res.status(500).json({ error: e.message });
   }
 });
