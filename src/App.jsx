@@ -85,6 +85,15 @@ input:focus,select:focus,textarea:focus{border-color:#047857!important;box-shado
 @media(min-width:720px){.repgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1024px){.repgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1600px){.repgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+.cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-items:start}
+.cardgrid>*{margin-bottom:0!important}
+.fieldgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));column-gap:14px}
+.narrowcard{max-width:640px}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start}
+.twocol>*{margin-top:0!important}
+.split{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media(min-width:1100px){.split{grid-template-columns:minmax(0,1.2fr) minmax(340px,1fr)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes slideUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
@@ -1410,6 +1419,24 @@ function LeaveForm({employees, onSubmit}) {
   );
 }
 
+function GenderAvatar({g, size=44}) {
+  const c = g==="female" ? "#db2777" : g==="male" ? "#2563eb" : "#64748b";
+  const bg = g==="female" ? "#fce7f3" : g==="male" ? "#dbeafe" : "#e2e8f0";
+  return(
+    <span title={g==="female"?"Female":g==="male"?"Male":"Gender not set"} style={{width:size,height:size,minWidth:size,borderRadius:"50%",background:bg,border:`2px solid ${c}`,display:"inline-flex",overflow:"hidden",flexShrink:0}}>
+      <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+        {g==="female"&&<path d="M18 58 C13 36 14 9 32 6 C50 9 51 36 46 58Z" fill={c}/>}
+        <path d="M5 66 C5 50 18 45 32 45 C46 45 59 50 59 66Z" fill={c}/>
+        <path d="M24 45.5 C26 53 38 53 40 45.5 C37 44.5 27 44.5 24 45.5Z" fill="#fff"/>
+        {g!=="female"&&<><circle cx="19.5" cy="28" r="2.7" fill="#fff" stroke={c} strokeWidth="1.6"/><circle cx="44.5" cy="28" r="2.7" fill="#fff" stroke={c} strokeWidth="1.6"/></>}
+        <ellipse cx="32" cy="28" rx="12" ry="15" fill="#fff" stroke={c} strokeWidth="1.6"/>
+        {g==="female"
+          ? <path d="M20 27 C20 12 44 12 44 27 C40 20 35 18 30 18 C26 19 22 22 20 27Z" fill={c}/>
+          : <path d="M20 26 C17 11 27 5 34 8 C39 5 47 11 44 26 C42 20 38 17 32 18 C26 18 22 20 20 26Z" fill={c}/>}
+      </svg>
+    </span>
+  );
+}
 function AdminStaff({user, notify, activeOrgId}) {
   const [employees, setEmployees] = useState([]);
   const [branches, setBranches] = useState([]);
@@ -1485,10 +1512,7 @@ function AdminStaff({user, notify, activeOrgId}) {
     return(
       <button key={e.id} onClick={()=>setModal({emp:e})} title={`${e.name} · ${e.designation||""}`}
         style={{width:76,background:"transparent",border:"none",padding:"2px 0",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,opacity:gone?.55:1,filter:gone?"grayscale(.8)":"none"}}>
-        <span style={{position:"relative",width:52,height:52,borderRadius:"50%",border:`2.5px solid ${c}`,background:g==="female"?"#fdf2f8":g==="male"?"#eff6ff":"#f1f5f9",color:c,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:16}}>
-          {ini}
-          <span style={{position:"absolute",right:-4,bottom:-4,width:22,height:22,borderRadius:"50%",background:c,color:"#fff",fontSize:15,lineHeight:"21px",textAlign:"center",fontWeight:700,border:"2px solid #fff"}}>{g==="female"?"♀":g==="male"?"♂":"?"}</span>
-        </span>
+        <GenderAvatar g={g} size={54}/>
         <span style={{fontSize:12,fontWeight:600,color:"#0f172a",lineHeight:1.2,textAlign:"center",maxWidth:76,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{e.name}</span>
       </button>);
   };
@@ -1529,7 +1553,7 @@ function AdminStaff({user, notify, activeOrgId}) {
         <div style={{position:"fixed",inset:0,background:"rgba(15,23,42,.55)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:300,padding:12}} onClick={()=>setModal(null)}>
           <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:18,width:"100%",maxWidth:780,maxHeight:"92vh",overflowY:"auto",padding:20,boxShadow:"0 24px 60px rgba(0,0,0,.35)",animation:"fadeUp .25s ease"}}>
             <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12,flexWrap:"wrap"}}>
-              {me?<span style={{width:46,height:46,borderRadius:"50%",border:`2.5px solid ${GC[mg]||"#94a3b8"}`,color:GC[mg]||"#64748b",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>{(me.name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase()}</span>:null}
+              {me?<GenderAvatar g={mg} size={48}/>:null}
               <div style={{flex:1,minWidth:160}}>
                 <p style={{fontWeight:700,fontSize:17,color:"#0f172a"}}>{me?me.name:"Add new staff"}</p>
                 {me&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
@@ -1721,13 +1745,13 @@ function AdminShifts({user, notify, activeOrgId}) {
       <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Shifts</h2>
       <TabBar tabs={[["templates","📋 Templates"],["schedule","📅 Schedule"]]} active={tab} onChange={setTab}/>
       {tab==="templates"&&(
-        <div>
-          {shifts.map(sh=><div key={sh.id} style={{background:C.card,borderRadius:16,padding:"14px 16px",marginBottom:10,display:"flex",justifyContent:"space-between",alignItems:"center",boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${sh.color}`}}>
+        <div className="split">
+          <div className="cardgrid">{shifts.map(sh=><div key={sh.id} style={{background:C.card,borderRadius:16,padding:"14px 16px",marginBottom:10,display:"flex",justifyContent:"space-between",alignItems:"center",boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${sh.color}`}}>
             <div><p style={{color:C.gr900,fontWeight:700}}>{sh.name}</p><p style={{color:C.gr500,fontSize:13}}>{sh.start_time?.slice(0,5)}–{sh.end_time?.slice(0,5)} · {sh.break_mins}m break</p></div>
             <div style={{width:14,height:14,borderRadius:"50%",background:sh.color}}/>
-          </div>)}
+          </div>)}</div>
           {canEdit&&(
-            <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+            <div className="narrowcard" style={{background:C.card,borderRadius:16,padding:16,border:"1px solid #e2e8f0"}}>
               <p style={{color:C.g800,fontWeight:700,marginBottom:12}}>Add shift template</p>
               <input style={S.input} placeholder="Shift name" value={tmName} onChange={e=>setTmName(e.target.value)}/>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -1746,7 +1770,7 @@ function AdminShifts({user, notify, activeOrgId}) {
         </div>
       )}
       {tab==="schedule"&&canEdit&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+        <div className="narrowcard" style={{background:C.card,borderRadius:16,padding:16,border:"1px solid #e2e8f0"}}>
           <label style={S.label}>Employee</label>
           <select style={S.select} value={selEmp} onChange={e=>setSelEmp(e.target.value)}>
             <option value="">Select employee</option>{filteredEmps.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
@@ -1816,7 +1840,7 @@ function AdminOverride({user, notify, activeOrgId}) {
       <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>Shift Override</h2>
       <TabBar tabs={[["override","⚡ Override"],["requests",`🔄 Requests${requests.length>0?` (${requests.length})`:""}`]]} active={tab} onChange={setTab}/>
       {tab==="override"&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+        <div className="narrowcard" style={{background:C.card,borderRadius:16,padding:16,border:"1px solid #e2e8f0"}}>
           <label style={S.label}>Employee</label>
           <select style={S.select} value={selEmp} onChange={e=>setSelEmp(e.target.value)}>
             <option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
@@ -1835,7 +1859,7 @@ function AdminOverride({user, notify, activeOrgId}) {
       {tab==="requests"&&(
         <div>
           {requests.length===0&&<Empty icon="✅" msg="No pending requests"/>}
-          {requests.map(req=>(
+          <div className="cardgrid">{requests.map(req=>(
             <div key={req.id} style={{background:C.card,borderRadius:20,padding:18,marginBottom:14,boxShadow:`0 2px 10px rgba(15,23,42,.10)`,borderLeft:`4px solid ${C.amber}`}}>
               <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
                 <div><p style={{color:C.gr900,fontWeight:700}}>{req.employee_name}</p><p style={{color:C.gr500,fontSize:12}}>{req.designation}</p></div>
@@ -1849,7 +1873,7 @@ function AdminOverride({user, notify, activeOrgId}) {
                 <button style={{...S.btn,background:C.red,flex:1,padding:"12px"}} onClick={()=>decide(req,"rejected")}>✕ Deny</button>
               </div>
             </div>
-          ))}
+          ))}</div>
         </div>
       )}
     </div>
@@ -1899,64 +1923,47 @@ function AdminApprovals({user, notify, activeOrgId}) {
   );
 }
 
+function BranchQRCard({br, notify}) {
+  const ref=useRef(null);
+  const png=()=>{
+    const canvas=ref.current?.querySelector("canvas");
+    if(!canvas){notify("QR not ready","error");return;}
+    const a=document.createElement("a"); a.href=canvas.toDataURL("image/png"); a.download=`${br.name||"branch"}-qr.png`; a.click(); notify("QR downloaded ✓");
+  };
+  const pdf=()=>{
+    const canvas=ref.current?.querySelector("canvas");
+    if(!canvas){notify("QR not ready","error");return;}
+    const img=canvas.toDataURL("image/png"), nm=br.name||"Branch";
+    const html="<html><head><title>"+nm+" QR</title><style>body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;margin:0;padding:20px}h2{color:#0f172a}img{width:250px;height:250px}p{color:#475569;font-size:13px}</style></head><body><h2>"+nm+"</h2><p>SmartAi Attendance — Scan to mark attendance</p><img src='"+img+"'/><p style='color:#64748b;font-size:11px'>by 3SL Media Labs</p></body></html>";
+    const w=window.open("","_blank"); if(w){w.document.write(html);w.document.close();setTimeout(()=>{w.print();},500);}
+  };
+  return(
+    <div style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:16,padding:14,textAlign:"center",boxShadow:"0 1px 2px rgba(15,23,42,.05)"}}>
+      <p style={{color:"#0f172a",fontWeight:700,fontSize:15}}>{br.name}</p>
+      <p style={{color:"#475569",fontSize:12,margin:"2px 0 8px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{br.address||"—"}</p>
+      <div ref={ref} style={{display:"flex",justifyContent:"center"}}>
+        <QRCanvas data={JSON.stringify({branchId:br.id,token:"SMARTAI_V4",app:"3SL"})} size={150}/>
+      </div>
+      <p style={{color:"#475569",fontSize:12,margin:"8px 0"}}>{br.radius}m geo-fence</p>
+      <div style={{display:"flex",gap:6}}>
+        <button style={{flex:1,height:34,borderRadius:9,border:"none",background:"#047857",color:"#fff",fontWeight:700,fontSize:12.5,cursor:"pointer"}} onClick={png}>PNG</button>
+        <button style={{flex:1,height:34,borderRadius:9,border:"1px solid #cbd5e1",background:"#fff",color:"#0f172a",fontWeight:700,fontSize:12.5,cursor:"pointer"}} onClick={pdf}>Print</button>
+      </div>
+    </div>
+  );
+}
 function AdminQR({notify, activeOrgId}) {
-  const [branches,setBranches]=useState([]), [sel,setSel]=useState("");
-  const qrRef=useRef(null);
+  const [branches,setBranches]=useState([]);
   useEffect(()=>{
     if(!activeOrgId)return;
-    GET("/api/branches",{org_id:activeOrgId}).then(b=>{setBranches(b||[]);if(b?.length)setSel(b[0].id);}).catch(e=>notify(e.message,"error"));
+    GET("/api/branches",{org_id:activeOrgId}).then(b=>setBranches(b||[])).catch(e=>notify(e.message,"error"));
   },[activeOrgId]);
-  const br=branches.find(b=>b.id===sel);
-
-  const downloadPNG=()=>{
-    const canvas=qrRef.current?.querySelector("canvas");
-    if(!canvas){notify("QR not ready","error");return;}
-    const a=document.createElement("a");
-    a.href=canvas.toDataURL("image/png");
-    a.download=`${br?.name||"branch"}-qr.png`;
-    a.click();
-    notify("QR downloaded as PNG ✓");
-  };
-
-  const downloadPDF=()=>{
-    const canvas=qrRef.current?.querySelector("canvas");
-    if(!canvas){notify("QR not ready","error");return;}
-    const imgData=canvas.toDataURL("image/png");
-    const brName=br?.name||"Branch";
-    const html="<html><head><title>"+brName+" QR</title>"
-      +"<style>body{display:flex;flex-direction:column;align-items:center;"
-      +"justify-content:center;min-height:100vh;font-family:sans-serif;margin:0;padding:20px}"
-      +"h2{color:#0f172a}img{width:250px;height:250px}"
-      +"p{color:#475569;font-size:13px}</style></head><body>"
-      +"<h2>"+brName+"</h2>"
-      +"<p>SmartAi Attendance — Scan to mark attendance</p>"
-      +"<img src='"+imgData+"'/>"
-      +"<p style='color:#64748b;font-size:11px'>by 3SL Media Labs</p>"
-      +"</body></html>";
-    const w=window.open("","_blank");
-    if(w){w.document.write(html);w.document.close();setTimeout(()=>{w.print();},500);}
-  };
-
   return(
-    <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Branch QR Codes</h2>
-      <select style={{...S.select,marginBottom:16}} value={sel} onChange={e=>setSel(e.target.value)}>
-        {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-      </select>
-      {br&&(
-        <div style={{background:C.card,borderRadius:24,padding:32,textAlign:"center",boxShadow:`0 4px 24px rgba(15,23,42,.10)`}}>
-          <p style={{color:C.gr500,fontSize:13,marginBottom:20}}>📍 {br.address}</p>
-          <div ref={qrRef} style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-            <QRCanvas data={JSON.stringify({branchId:br.id,token:"SMARTAI_V4",app:"3SL"})} size={220}/>
-          </div>
-          <h3 style={{color:C.g800,fontSize:20,fontWeight:700}}>{br.name}</h3>
-          <p style={{color:C.g700,fontSize:13,marginTop:10}}>📍 {br.lat}, {br.lng} · ⭕ {br.radius}m geo-fence</p>
-          <div style={{display:"flex",gap:10,marginTop:20,justifyContent:"center"}}>
-            <button style={{...S.btn,width:"auto",padding:"10px 20px",background:C.h7}} onClick={downloadPNG}>⬇ Download PNG</button>
-            <button style={{...S.btn,width:"auto",padding:"10px 20px",background:"#7c3aed"}} onClick={downloadPDF}>🖨 Print / PDF</button>
-          </div>
-        </div>
-      )}
+    <div style={{padding:"14px 16px"}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(210px,1fr))",gap:12}}>
+        {branches.map(b=><BranchQRCard key={b.id} br={b} notify={notify}/>)}
+      </div>
+      {branches.length===0&&<p style={{color:"#475569",textAlign:"center",padding:40}}>No branches yet</p>}
     </div>
   );
 }
@@ -2245,28 +2252,28 @@ function AdminSettings({user, notify, activeOrgId}) {
   return(
     <div style={{padding:20}}>
       <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Settings</h2>
-      <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
-        {fields.map(([k,l])=>(
-          <div key={k} style={{marginBottom:12}}>
+      <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16,border:"1px solid #e2e8f0"}}>
+        <div className="fieldgrid">{fields.map(([k,l])=>(
+          <div key={k}>
             <label style={S.label}>{l}</label>
             <input style={S.input} type="number" value={settings[k]||""} onChange={e=>setSettings(p=>({...p,[k]:Number(e.target.value)}))}/>
           </div>
-        ))}
+        ))}</div>
         {(user.role==="super_admin"||user.role==="org_admin")
           ?<button style={S.btn} onClick={saveSettings}>Save settings</button>
           :<div style={{background:"rgba(245,158,11,.10)",border:"1px solid #b45309",borderRadius:12,padding:12,marginTop:8}}><p style={{color:"#b45309",fontSize:13,fontWeight:700}}>👁 View only — contact Org Admin to change settings</p></div>
         }
       </div>
       <h3 style={{color:C.g800,fontWeight:700,marginBottom:12}}>Branches</h3>
-      {branches.map(b=>(
-        <div key={b.id} style={{background:C.card,borderRadius:16,padding:14,marginBottom:10,boxShadow:`0 2px 6px rgba(15,23,42,.10)`}}>
+      <div className="cardgrid" style={{marginBottom:16}}>{branches.map(b=>(
+        <div key={b.id} style={{background:C.card,borderRadius:14,padding:12,border:"1px solid #e2e8f0"}}>
           <p style={{color:C.gr900,fontWeight:700}}>{b.name}</p>
-          <p style={{color:C.g600,fontSize:13}}>📍 {b.lat}, {b.lng} · ⭕ {b.radius}m</p>
+          <p style={{color:C.g600,fontSize:12.5}}>{b.lat}, {b.lng} · {b.radius}m</p>
           <p style={{color:C.gr500,fontSize:12}}>{b.address}</p>
         </div>
-      ))}
+      ))}</div>
       {(user.role==="super_admin"||user.role==="org_admin")&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+        <div className="narrowcard" style={{background:C.card,borderRadius:16,padding:16,border:"1px solid #e2e8f0",marginBottom:16}}>
           <p style={{color:C.g800,fontWeight:700,marginBottom:12}}>Add branch</p>
           <input style={S.input} placeholder="Branch name *" value={brName} onChange={e=>setBrName(e.target.value)}/>
           <input style={S.input} placeholder="Address" value={brAddr} onChange={e=>setBrAddr(e.target.value)}/>
@@ -2279,9 +2286,11 @@ function AdminSettings({user, notify, activeOrgId}) {
           <button style={S.btn} onClick={addBranch}>Add branch</button>
         </div>
       )}
-      {(user.role==="super_admin"||user.role==="org_admin")&&<DeviceBlockManager notify={notify} activeOrgId={activeOrgId}/>}
-      {(user.role==="super_admin"||user.role==="org_admin")&&<JobCategoriesManager notify={notify} activeOrgId={activeOrgId}/>}
-      {(user.role==="super_admin"||user.role==="org_admin")&&<BrandManager notify={notify} activeOrgId={activeOrgId}/>}
+      {(user.role==="super_admin"||user.role==="org_admin")&&<div className="twocol">
+        <DeviceBlockManager notify={notify} activeOrgId={activeOrgId}/>
+        <JobCategoriesManager notify={notify} activeOrgId={activeOrgId}/>
+        <BrandManager notify={notify} activeOrgId={activeOrgId}/>
+      </div>}
     </div>
   );
 }
@@ -2775,7 +2784,7 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
             </select>
           </div>
 
-          {list.map(lv => {
+          <div className="cardgrid">{list.map(lv => {
             const tc = TYPE_CONFIG[lv.type] || { label: lv.type, color: "#475569", bg: "#f1f5f9" };
             return (
               <div key={lv.id} style={{ background: C.card, borderRadius: 16, padding: "14px 16px", marginBottom: 10, boxShadow: "0 2px 8px #00000066", borderLeft: `4px solid ${tc.color}` }}>
@@ -2799,7 +2808,7 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
                 </div>
               </div>
             );
-          })}
+          })}</div>
           {list.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>📝</p><p style={{ color: "#475569" }}>No leave records this month</p></div>}
         </div>
       )}
@@ -2807,7 +2816,7 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
       {tab === "audit" && (
         <div>
           {audit.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>🕐</p><p style={{ color: "#475569" }}>No audit events this month</p></div>}
-          {audit.map(a => {
+          <div className="cardgrid">{audit.map(a => {
             const ac = ACTION_CONFIG[a.action] || { label: a.action, color: "#475569", bg: "#f1f5f9" };
             const oldD = a.old_data ? (typeof a.old_data === "string" ? JSON.parse(a.old_data) : a.old_data) : null;
             const newD = a.new_data ? (typeof a.new_data === "string" ? JSON.parse(a.new_data) : a.new_data) : null;
@@ -2848,7 +2857,7 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
                 )}
               </div>
             );
-          })}
+          })}</div>
         </div>
       )}
 
@@ -3564,99 +3573,99 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
 function HierarchyTable({ user, notify, activeOrgId }) {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(null);
-  const [newManager, setNewManager] = useState("");
+  const [sel, setSel] = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const [over, setOver] = useState(null);
+  const canEdit = user?.role==="super_admin"||user?.role==="org_admin";
+  const load = () => GET("/api/employees", { org_id: activeOrgId }).then(e => setEmployees(e || [])).catch(err => notify(err.message, "error")).finally(()=>setLoading(false));
+  useEffect(() => { if (activeOrgId) load(); }, [activeOrgId]);
 
-  useEffect(() => {
-    if (!activeOrgId) return;
-    GET("/api/employees", { org_id: activeOrgId })
-      .then(e => setEmployees(e || []))
-      .catch(err => notify(err.message, "error"))
-      .finally(() => setLoading(false));
-  }, [activeOrgId]);
+  const live = employees.filter(e => e.role!=="super_admin" && e.is_active!==false && !["terminated","relieved","absconded","suspended"].includes(e.status));
+  const byId = {}; live.forEach(e => { byId[e.id] = e; });
+  const rank = { org_admin:0, branch_admin:1, employee:2 };
+  const kids = {};
+  live.forEach(e => { const p = e.manager_id && byId[e.manager_id] ? e.manager_id : "root"; (kids[p] = kids[p] || []).push(e); });
+  Object.values(kids).forEach(a => a.sort((x,y) => (rank[x.role]??3)-(rank[y.role]??3) || String(x.name).localeCompare(String(y.name))));
+  const isDesc = (anc, id) => { const st=[anc]; while(st.length){ const x=st.pop(); for(const c of (kids[x]||[])){ if(c.id===id) return true; st.push(c.id);} } return false; };
 
-  const saveManager = async (empId) => {
+  const move = async (id, to) => {
+    const e = byId[id]; if (!e || !canEdit) return;
+    if (to===id || (to && isDesc(id, to))) { notify("Cannot report to own subordinate", "error"); return; }
+    if ((e.manager_id||null) === (to||null)) { setSel(null); return; }
     try {
-      await PATCH(`/api/employees/${empId}`, { manager_id: newManager || null });
-      notify("Reporting line updated ✓");
-      setEditing(null);
-      GET("/api/employees", { org_id: activeOrgId }).then(e => setEmployees(e || []));
-    } catch (e) { notify(e.message, "error"); }
+      await PATCH(`/api/employees/${id}`, { manager_id: to || null });
+      notify(`${e.name} → ${to ? byId[to].name : "top level"} ✓`);
+      setSel(null); load();
+    } catch (er) { notify(er.message, "error"); }
   };
 
-  const ROLE_ORDER = { org_admin: 1, branch_admin: 2, employee: 3 };
-  const sorted = [...employees].sort((a, b) => (ROLE_ORDER[a.role] || 9) - (ROLE_ORDER[b.role] || 9) || a.name.localeCompare(b.name));
-
-  if (loading) return <Spinner />;
-
-  return (
-    <div style={{ padding: 20 }}>
-      <h2 style={{ color: C.g800, fontSize: 22, fontWeight:700, marginBottom: 4 }}>Reporting Hierarchy</h2>
-      <p style={{ color: C.gr500, fontSize: 13, marginBottom: 16 }}>Who reports to whom — used for leave and advance approvals</p>
-
-      {/* Approval flow info */}
-      <div style={{ background: C.g50, borderRadius: 16, padding: 16, marginBottom: 20, border: `1px solid ${C.g200}` }}>
-        <p style={{ color: C.g800, fontWeight:700, marginBottom: 8 }}>Approval flow</p>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {[["Leave requests", "Branch Admin"], ["Advance requests", "Org Admin"], ["Emergency advances", "Super Admin / Org Admin"]].map(([type, approver]) => (
-            <div key={type} style={{ background: C.card, borderRadius: 10, padding: "8px 12px", border: `1px solid ${C.g200}` }}>
-              <p style={{ color: C.gr500, fontSize:12 }}>{type}</p>
-              <p style={{ color: C.g700, fontWeight: 700, fontSize: 12 }}>→ {approver}</p>
-            </div>
-          ))}
+  const chip = (e) => {
+    const n = (kids[e.id]||[]).length, isSel = sel===e.id, isOver = over===e.id;
+    return (
+      <div key={e.id} draggable={canEdit}
+        onDragStart={ev => { setDragId(e.id); ev.dataTransfer.effectAllowed="move"; ev.dataTransfer.setData("text/plain", e.id); }}
+        onDragEnd={() => { setDragId(null); setOver(null); }}
+        onDragOver={ev => { if (canEdit && dragId && dragId!==e.id) { ev.preventDefault(); ev.stopPropagation(); setOver(e.id); } }}
+        onDragLeave={() => setOver(o => o===e.id ? null : o)}
+        onDrop={ev => { ev.preventDefault(); ev.stopPropagation(); const id = ev.dataTransfer.getData("text/plain") || dragId; setOver(null); setDragId(null); move(id, e.id); }}
+        onClick={() => { if (!canEdit) return; if (sel && sel!==e.id) move(sel, e.id); else setSel(isSel ? null : e.id); }}
+        style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"4px 12px 4px 5px", borderRadius:999, background:isOver?"#d1fae5":isSel?"#fef3c7":"#fff", border:`1.5px solid ${isOver?"#047857":isSel?"#b45309":"#cbd5e1"}`, cursor:canEdit?"grab":"default", opacity:dragId===e.id?.4:1, boxShadow:"0 1px 2px rgba(15,23,42,.06)", userSelect:"none" }}>
+        <GenderAvatar g={e.gender} size={32}/>
+        <div style={{ lineHeight:1.15 }}>
+          <div style={{ fontSize:13, fontWeight:700, color:"#0f172a", whiteSpace:"nowrap" }}>{e.name}</div>
+          <div style={{ fontSize:12, color:"#475569", whiteSpace:"nowrap" }}>{ROLE_CFG[e.role]?.label||""}{e.designation?` · ${e.designation}`:""}{n?` · ${n} report${n>1?"s":""}`:""}</div>
         </div>
       </div>
-
-      {sorted.map(emp => {
-        const manager = employees.find(e => e.id === emp.manager_id);
-        const directReports = employees.filter(e => e.manager_id === emp.id);
-        const rc = ROLE_CFG[emp.role] || {};
-        return (
-          <div key={emp.id} style={{ background: C.card, borderRadius: 16, padding: 16, marginBottom: 10, boxShadow: `0 2px 8px rgba(15,23,42,.10)`, borderLeft: `4px solid ${rc.color || C.g300}` }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                  <p style={{ color: C.gr900, fontWeight:700 }}>{emp.name}</p>
-                  <span style={{ background: rc.color + "20", color: rc.color, fontSize:12, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>{rc.label}</span>
-                </div>
-                <p style={{ color: C.gr500, fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
-                <p style={{ color: C.gr500, fontSize: 12, marginTop: 4 }}>
-                  Reports to: <strong style={{ color: manager ? C.g700 : C.gr300 }}>{manager?.name || "— (No manager set)"}</strong>
-                </p>
-                {directReports.length > 0 && (
-                  <p style={{ color: C.gr500, fontSize: 12 }}>
-                    Manages: {directReports.map(r => r.name).join(", ")}
-                  </p>
-                )}
-              </div>
-              {(user?.role==="super_admin"||user?.role==="org_admin")&&(
-                <button onClick={() => { setEditing(emp.id); setNewManager(emp.manager_id || ""); }}
-                  style={{ ...S.outline, padding: "6px 12px", fontSize: 12 }}>✏️</button>
-              )}
-            </div>
-
-            {editing === emp.id && (
-              <div style={{ marginTop: 12, padding: 12, background: C.g50, borderRadius: 12 }}>
-                <label style={S.label}>Reports to</label>
-                <select style={{ ...S.select, marginBottom: 10 }} value={newManager} onChange={e => setNewManager(e.target.value)}>
-                  <option value="">— No manager —</option>
-                  {employees.filter(e => e.id !== emp.id).map(e => (
-                    <option key={e.id} value={e.id}>{e.name} ({ROLE_CFG[e.role]?.label})</option>
-                  ))}
-                </select>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button style={{ ...S.btn, flex: 1, padding: "10px" }} onClick={() => saveManager(emp.id)}>Save</button>
-                  <button onClick={() => setEditing(null)} style={{ ...S.outline, flex: 1 }}>Cancel</button>
-                </div>
-              </div>
-            )}
+    );
+  };
+  const tree = (e) => {
+    const ch = kids[e.id]||[];
+    const leaves = ch.filter(c => !(kids[c.id]||[]).length), subs = ch.filter(c => (kids[c.id]||[]).length);
+    return (
+      <div key={e.id} style={{ marginBottom:10 }}>
+        {chip(e)}
+        {ch.length>0 && (
+          <div style={{ borderLeft:"2px solid #94a3b8", marginLeft:20, paddingLeft:16, marginTop:6 }}>
+            {leaves.length>0 && <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:subs.length?10:0 }}>{leaves.map(chip)}</div>}
+            {subs.map(tree)}
           </div>
-        );
-      })}
+        )}
+      </div>
+    );
+  };
+  const roots = kids.root || [];
+  const top = roots.filter(r => (kids[r.id]||[]).length || r.role!=="employee");
+  const loose = roots.filter(r => !top.includes(r));
+
+  const zone = (id, children, label) => (
+    <div onDragOver={ev => { if (canEdit && dragId) { ev.preventDefault(); setOver(id); } }} onDragLeave={() => setOver(o => o===id ? null : o)}
+      onDrop={ev => { ev.preventDefault(); const x = ev.dataTransfer.getData("text/plain") || dragId; setOver(null); setDragId(null); move(x, null); }}
+      onClick={() => { if (sel && canEdit) move(sel, null); }}
+      style={{ border:`2px dashed ${over===id?"#047857":"#94a3b8"}`, background:over===id?"#ecfdf5":"#f8fafc", borderRadius:14, padding:12, marginTop:6 }}>
+      <p style={{ color:"#475569", fontSize:12.5, fontWeight:700, marginBottom:8, textTransform:"uppercase", letterSpacing:.4 }}>{label}</p>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>{children}</div>
+    </div>
+  );
+
+  if (loading) return <Spinner />;
+  return (
+    <div style={{ padding:"14px 16px" }}>
+      <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", marginBottom:12 }}>
+        <p style={{ color:"#334155", fontSize:13.5, fontWeight:600, flex:1, minWidth:240 }}>
+          {canEdit ? "Drag a person onto their manager to change the reporting line. On touch screens, tap a person, then tap the manager." : "Reporting lines (view only)."}
+        </p>
+        {[["Leave requests","Branch Admin"],["Advances","Org Admin"],["Emergency","Super / Org Admin"]].map(([t,a]) => (
+          <span key={t} style={{ background:"#fff", border:"1px solid #e2e8f0", borderRadius:10, padding:"4px 10px", fontSize:12.5, color:"#334155" }}>{t} → <b style={{ color:"#047857" }}>{a}</b></span>
+        ))}
+        {sel && <button onClick={() => setSel(null)} style={{ ...S.outline, height:34, padding:"0 12px", fontSize:12.5 }}>Cancel selection</button>}
+      </div>
+      <div style={{ background:"#fff", border:"1px solid #e2e8f0", borderRadius:16, padding:16 }}>
+        {top.length>0 ? top.map(tree) : <p style={{ color:"#64748b", fontSize:13 }}>No managers yet — drag people under each other below.</p>}
+        {(loose.length>0 || dragId || sel) && zone("loose", loose.map(chip), loose.length ? "No manager set (drop here to remove a manager)" : "Drop here to remove manager")}
+      </div>
     </div>
   );
 }
-
 
 
 // ── RESET PASSWORD (Admin) ────────────────────────────────────
