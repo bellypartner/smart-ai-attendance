@@ -699,7 +699,6 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
     ...(isSA||isOA?[{k:"adm_advances",i:"💳",l:"Advances"}]:[]),
     {k:"adm_calendar",i:"🗓",l:"Calendar"},
     {k:"adm_hierarchy",i:"🏛",l:"Hierarchy"},
-
   ];
   const pages={
     sa_orgs: <SuperAdminOrgs notify={notify} setActiveOrgId={setActiveOrgId} setPage={setPage} activeOrgId={activeOrgId}/>,
@@ -948,13 +947,20 @@ function AdminStaff({user, notify, activeOrgId}) {
   const [filterBranch, setFilterBranch] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [inactiveList, setInactiveList] = useState([]);
 
   const load = async () => {
     try {
       const [e,b,s,cat] = await Promise.all([GET("/api/employees",{org_id:activeOrgId}),GET("/api/branches",{org_id:activeOrgId}),GET("/api/shifts",{org_id:activeOrgId}),GET("/api/job-categories",{org_id:activeOrgId})]);
       setEmployees(e||[]); setBranches(b||[]); setShifts(s||[]); setCategories(cat||[]);
+      GET("/api/employees/all",{org_id:activeOrgId}).then(x=>setInactiveList(x||[])).catch(()=>{});
     } catch(e){notify(e.message,"error");}
     finally{setLoading(false);}
+  };
+
+  const reinstate = async (emp) => {
+    try { await PATCH(`/api/employees/${emp.id}/reinstate`,{}); notify(`${emp.name} reinstated ✓`); load(); }
+    catch(e){notify(e.message,"error");}
   };
   useEffect(()=>{if(activeOrgId)load();},[activeOrgId]);
 
@@ -985,7 +991,7 @@ function AdminStaff({user, notify, activeOrgId}) {
         <h2 style={{color:C.g800,fontSize:22,fontWeight:800}}>Staff</h2>
         <button style={{...S.btn,width:"auto",padding:"8px 16px",fontSize:13}} onClick={()=>{setSelected(null);setTab("form");}}>+ Add</button>
       </div>
-      <TabBar tabs={[["list","👥 List"],["form",selected?"✏️ Edit":"➕ Add"]]} active={tab} onChange={setTab}/>
+      <TabBar tabs={[["list","👥 List"],["form",selected?"✏️ Edit":"➕ Add"],["reinstate","🔄 Reinstate"]]} active={tab} onChange={setTab}/>
 
       {tab==="list"&&(
         <div>
@@ -1040,6 +1046,20 @@ function AdminStaff({user, notify, activeOrgId}) {
           }}
           onCancel={()=>{setSelected(null);setTab("list");}}
         />
+      )}
+      {tab==="reinstate"&&(
+        <div>
+          <p style={{color:C.gr500,fontSize:13,marginBottom:14}}>Terminated, relieved or removed staff</p>
+          {inactiveList.length===0&&<Empty icon="👤" msg="No inactive staff found"/>}
+          {inactiveList.map(e=>(
+            <div key={e.id} style={{background:C.white,borderRadius:18,padding:16,marginBottom:10,boxShadow:`0 2px 8px ${C.g300}33`}}>
+              <p style={{color:C.gr900,fontWeight:800}}>{e.name} <span style={{color:C.gr500,fontWeight:400,fontSize:12}}>· {e.phone}</span></p>
+              <p style={{color:C.gr500,fontSize:12}}>{e.designation} · {e.branch_name}</p>
+              <p style={{color:C.red,fontSize:12,marginTop:4}}>Status: {e.status}{e.is_active===false?" (removed)":""} {e.relieving_date?`· Left ${String(e.relieving_date).slice(0,10)}`:""}</p>
+              <button onClick={()=>reinstate(e)} style={{...S.btn,marginTop:10}}>🔄 Reinstate</button>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

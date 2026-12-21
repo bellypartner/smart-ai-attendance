@@ -308,6 +308,27 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// All inactive/terminated/relieved staff (for reinstate UI)
+app.get('/api/employees/all', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { rows } = await db(`
+      SELECT u.id, u.name, u.phone, u.designation, u.status, u.is_active, u.relieving_date, u.relieving_reason, b.name AS branch_name
+      FROM users u LEFT JOIN branches b ON b.id = u.branch_id
+      WHERE u.org_id = $1 AND u.role NOT IN ('super_admin')
+        AND (u.is_active = false OR u.status IN ('terminated','relieved'))
+      ORDER BY u.name`, [orgId(req)]);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/employees/:id/reinstate', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    await db(`UPDATE users SET is_active=true, status='active', relieving_date=NULL, relieving_reason=NULL WHERE id=$1 AND org_id=$2`, [req.params.id, orgId(req)]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+
 app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
   try {
     const oid = orgId(req);
@@ -1205,10 +1226,9 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       const wdm = 30;
       const dailyRate = emp.salary / wdm;
       // paidDays based on actual attendance
-    // absentDays/paidDays already calculated above
-    const deductedDays2 = Math.max(0, absentDays) + (halfDays * 0.5);
-    const paidDays2 = Math.max(0, Math.min(30, 30 - deductedDays2));
-    const earnedGross = paidDays2 * dailyRate;
+      const absentDays = Math.max(0, wdim - presentDays);
+      const paidDays = Math.max(0, Math.min(30, 30 - (absentDays + halfDays * 0.5)));
+      const earnedGross = paidDays * dailyRate;
       const excessLates = Math.max(0, lateDays - (s.max_allowed_lates_per_month || 3));
       const lateDeductions = lateDays * (s.late_deduction_per_occ || 50) + excessLates * (s.excess_late_penalty || 100);
       const leaveDeductions = 0; // leave days already reduce paidDays
@@ -1230,6 +1250,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       const totalDeductions = lateDeductions + leaveDeductions + noShowDeductions + advDeduction + adjDeduction;
       return {
         ...emp, presentDays, lateDays, unauthLeaves, noShows, casualUsed,
+        halfDays, absentDays, paidDays,
         dailyRate, earnedGross, lateDeductions, leaveDeductions, noShowDeductions,
         advDeduction, adjBonus, adjDeduction,
         totalDeductions, netEarned: Math.max(0, earnedGross - totalDeductions) + adjBonus,
