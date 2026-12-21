@@ -66,14 +66,7 @@ input:focus,select:focus,textarea:focus{border-color:#047857!important;box-shado
 .pg>div>*:nth-child(1){animation-delay:.01s}.pg>div>*:nth-child(2){animation-delay:.05s}.pg>div>*:nth-child(3){animation-delay:.09s}.pg>div>*:nth-child(4){animation-delay:.13s}.pg>div>*:nth-child(5){animation-delay:.17s}.pg>div>*:nth-child(n+6){animation-delay:.2s}
 @keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-.btn-mirror,button{--mx:50%}
-button:not([style*="position: absolute"]):not([style*="position: fixed"]){position:relative}
-button::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s ease;
- background:linear-gradient(112deg,transparent calc(var(--mx) - 26%),rgba(15,23,42,.07) calc(var(--mx) - 12%),rgba(255,255,255,.55) var(--mx),rgba(15,23,42,.07) calc(var(--mx) + 12%),transparent calc(var(--mx) + 26%))}
-button:hover::after,button:active::after{opacity:1}
-button:active::after{opacity:1;animation:mirrorSweep .55s ease-out}
-@keyframes mirrorSweep{from{filter:brightness(1.5)}to{filter:none}}
-@media (prefers-reduced-motion:reduce){button::after{transition:none;animation:none!important}}
+
 @media(min-width:1024px){
  .statgrid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important;gap:12px!important}
  .tile{padding:12px 14px!important;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
@@ -83,6 +76,15 @@ button:active::after{opacity:1;animation:mirrorSweep .55s ease-out}
  main input~button,main select~button,main textarea~button{max-width:480px}
  main .pg{padding:0 28px!important}
 }
+
+.monthscroll::-webkit-scrollbar{height:12px;width:10px}
+.monthscroll::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:8px}
+.monthscroll::-webkit-scrollbar-track{background:#e2e8f0;border-radius:8px}
+.monthscroll thead th{position:sticky;top:0;z-index:3}
+.repgrid{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:720px){.repgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.repgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1600px){.repgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes slideUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
@@ -319,9 +321,9 @@ function Avatar({name, size=40}) {
 function GroupTabs({items, page, setPage}) {
   if(!items||items.length<2) return null;
   return(
-    <div className="noscroll" style={{display:"flex",gap:8,padding:"10px 16px 4px",overflowX:"auto"}}>
+    <div className="noscroll" style={{display:"flex",gap:6,margin:"10px 16px 4px",padding:4,overflowX:"auto",borderRadius:999,background:"linear-gradient(135deg,rgba(4,120,87,.16),rgba(14,116,144,.12))",backdropFilter:"blur(14px) saturate(170%)",WebkitBackdropFilter:"blur(14px) saturate(170%)",border:"1px solid rgba(255,255,255,.75)",boxShadow:"0 4px 18px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.9)"}}>
       {items.map(it=>{const on=page===it.k; return(
-        <button key={it.k} onClick={()=>setPage(it.k)} style={{display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap",padding:"8px 14px",minHeight:38,borderRadius:999,border:`1px solid ${on?"rgba(94,234,212,.6)":"#e2e8f0"}`,background:on?"linear-gradient(135deg,#047857,#0e7490)":"#f1f5f9",color:on?"#ffffff":"#334155",fontWeight:700,fontSize:12.5,cursor:"pointer",boxShadow:on?"0 6px 18px rgba(34,211,238,.28)":"none"}}>
+        <button key={it.k} onClick={()=>setPage(it.k)} style={{display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap",padding:"7px 14px",minHeight:36,borderRadius:999,fontWeight:700,fontSize:12.5,cursor:"pointer",...(on?{background:"linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.55))",backdropFilter:"blur(10px)",WebkitBackdropFilter:"blur(10px)",border:"1px solid rgba(4,120,87,.45)",color:"#065f46",boxShadow:"0 4px 14px rgba(4,120,87,.22), inset 0 1px 0 #fff"}:{background:"transparent",border:"1px solid transparent",color:"#334155"})}}>
           <Ic n={it.ic} size={15}/>{it.l}
         </button>);})}
     </div>
@@ -364,11 +366,6 @@ export default function App() {
     } catch { return null; }
   });
 
-  useEffect(()=>{
-    const mv=e=>{const b=e.target&&e.target.closest&&e.target.closest("button");if(!b)return;const r=b.getBoundingClientRect();if(r.width)b.style.setProperty("--mx",((e.clientX-r.left)/r.width*100).toFixed(1)+"%");};
-    document.addEventListener("pointermove",mv,{passive:true});document.addEventListener("pointerdown",mv,{passive:true});
-    return()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerdown",mv);};
-  },[]);
   const notify = (msg, type="success") => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
 
   const login = (u, token) => {
@@ -1426,6 +1423,7 @@ function AdminStaff({user, notify, activeOrgId}) {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState("current");
   const [histEmp, setHistEmp] = useState(null);
+  const [modal, setModal] = useState(null);
 
   const load = async () => {
     try {
@@ -1469,80 +1467,89 @@ function AdminStaff({user, notify, activeOrgId}) {
   };
 
   if(loading) return <Spinner/>;
+  const roleRank={org_admin:0,branch_admin:1,employee:2};
+  const byB={}; list.forEach(e=>{const k=e.branch_id||"none";(byB[k]=byB[k]||[]).push(e);});
+  const groups=Object.entries(byB).map(([k,arr])=>({id:k,name:(branches.find(b=>b.id===k)||{}).name||"No branch",
+    arr:arr.sort((x,y)=>(roleRank[x.role]??3)-(roleRank[y.role]??3)||String(x.name).localeCompare(String(y.name)))})).sort((x,y)=>x.name.localeCompare(y.name));
+  const GC={male:"#1d4ed8",female:"#be185d"};
+  const saveStaff=async(data)=>{
+    try{
+      if(modal&&modal.emp) await PATCH(`/api/employees/${modal.emp.id}`,data);
+      else await POST("/api/employees",{...data,org_id:activeOrgId});
+      notify(modal&&modal.emp?"Staff updated ✓":"Staff added ✓"); load(); setModal(null);
+    }catch(e){notify(e.message,"error");}
+  };
+  const dot=(e)=>{
+    const gone=isGone(e), g=e.gender, c=GC[g]||"#94a3b8";
+    const ini=(e.name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+    return(
+      <button key={e.id} onClick={()=>setModal({emp:e})} title={`${e.name} · ${e.designation||""}`}
+        style={{width:76,background:"transparent",border:"none",padding:"2px 0",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,opacity:gone?.55:1,filter:gone?"grayscale(.8)":"none"}}>
+        <span style={{position:"relative",width:52,height:52,borderRadius:"50%",border:`2.5px solid ${c}`,background:g==="female"?"#fdf2f8":g==="male"?"#eff6ff":"#f1f5f9",color:c,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:16}}>
+          {ini}
+          <span style={{position:"absolute",right:-4,bottom:-4,width:22,height:22,borderRadius:"50%",background:c,color:"#fff",fontSize:15,lineHeight:"21px",textAlign:"center",fontWeight:700,border:"2px solid #fff"}}>{g==="female"?"♀":g==="male"?"♂":"?"}</span>
+        </span>
+        <span style={{fontSize:12,fontWeight:600,color:"#0f172a",lineHeight:1.2,textAlign:"center",maxWidth:76,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{e.name}</span>
+      </button>);
+  };
+  const me=modal&&modal.emp, mg=me&&me.gender, mgone=me&&isGone(me);
+  const msc=me?(me.is_active===false?{label:"Removed",color:"#b91c1c",bg:"#fee2e2"}:(STATUS_CFG[me.status||"active"]||STATUS_CFG.active)):null;
   return(
-    <div style={{padding:20}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-        <h2 style={{color:C.g800,fontSize:22,fontWeight:700}}>Staff</h2>
-        <button style={{...S.btn,width:"auto",padding:"8px 16px",fontSize:13}} onClick={()=>{setSelected(null);setTab("form");}}>+ Add</button>
-      </div>
-      <TabBar tabs={[["list","👥 List"],["form",selected?"✏️ Edit":"➕ Add"]]} active={tab} onChange={setTab}/>
-
-      {tab==="list"&&(
-        <div>
-          <div style={{display:"flex",background:C.g100,borderRadius:14,padding:4,marginBottom:12}}>
-            {[["current","Current",cnt.current],["inactive","Inactive",cnt.inactive],["all","All",cnt.all]].map(([k,l,n])=>(
-              <button key={k} onClick={()=>{setView(k);setFilterStatus("all");}} style={{flex:1,border:"none",borderRadius:10,padding:"10px 6px",minHeight:44,cursor:"pointer",fontWeight:700,fontSize:13,background:view===k?C.h5:"transparent",color:view===k?"#ffffff":C.gr500}}>{l} <span style={{opacity:.8}}>({n})</span></button>
-            ))}
-          </div>
-          <input style={{...S.input,marginBottom:10}} placeholder="🔍 Search name or phone…" value={search} onChange={e=>setSearch(e.target.value)}/>
-          <div style={{display:"flex",gap:8,marginBottom:14}}>
-            <select style={{...S.select,marginBottom:0,flex:1,fontSize:12}} value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}>
-              <option value="all">All status</option>{Object.entries(STATUS_CFG).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}<option value="removed">Removed</option>
-            </select>
-            <select style={{...S.select,marginBottom:0,flex:1,fontSize:12}} value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
-              <option value="all">All branches</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
-          {list.map(e=>{
-            const gone=isGone(e);
-            const removed=e.is_active===false;
-            const sc=removed?{label:"Removed",color:"#b91c1c",bg:"rgba(239,68,68,.14)"}:(STATUS_CFG[e.status||"active"]||STATUS_CFG.active);
-            return(
-              <div key={e.id} style={{background:C.card,borderRadius:18,padding:16,marginBottom:10,border:`1px solid ${C.g200}`,borderLeft:`4px solid ${gone?sc.color:C.g500}`,opacity:gone?0.96:1}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8}}>
-                  <div style={{minWidth:0}}>
-                    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,flexWrap:"wrap"}}>
-                      <p style={{color:C.gr900,fontWeight:700,fontSize:15}}>{e.name}</p>
-                      <span style={{background:sc.bg,color:sc.color,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{sc.label}</span>
-                    </div>
-                    <p style={{color:C.gr500,fontSize:12}}>{e.designation} · {e.branch_name}</p>
-                    <p style={{color:C.gr500,fontSize:12}}>📱 {e.phone} · {fmt(e.salary||0)}/mo{e.employee_code?` · ${e.employee_code}`:""}</p>
-                    {gone&&(
-                      <div style={{marginTop:8,background:C.g50,borderRadius:12,padding:"8px 12px",fontSize:12,color:C.gr700,lineHeight:1.6}}>
-                        <div>Joined: <b>{fdate(e.date_of_joining)}</b> · Left: <b>{fdate(e.relieving_date)}</b></div>
-                        {e.relieving_reason&&<div>Reason: {e.relieving_reason}</div>}
-                      </div>
-                    )}
-                  </div>
-                  <span style={{color:ROLE_CFG[e.role]?.color,fontSize:12,fontWeight:700,whiteSpace:"nowrap"}}>{ROLE_CFG[e.role]?.label}</span>
-                </div>
-                <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
-                  <button style={{...S.outline,flex:1,padding:"8px",fontSize:12}} onClick={()=>{setSelected(e);setTab("form");}}>✏️ Edit</button>
-                  <button style={{...S.outline,flex:1,padding:"8px",fontSize:12}} onClick={()=>setHistEmp(e)}>📊 History</button>
-                  {gone&&canManage&&<button style={{...S.btn,flex:1,width:"auto",marginTop:0,padding:"8px 12px",fontSize:12,minHeight:44,whiteSpace:"nowrap"}} onClick={()=>reinstate(e)}>🔄 Reinstate</button>}
-                  {!gone&&<StatusBtn emp={e} onChange={changeStatus}/>}
-                  {!gone&&canManage&&(
-                    <button onClick={()=>deleteEmp(e)} style={{...S.outline,padding:"8px 12px",fontSize:12,borderColor:"#7f1d1d",color:"#b91c1c"}}>🗑</button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          {list.length===0&&<Empty icon="👥" msg={view==="inactive"?"No terminated, suspended or removed staff":"No staff found"}/>}
+    <div style={{padding:"14px 16px"}}>
+      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
+        <div style={{display:"flex",background:"#e2e8f0",borderRadius:12,padding:3}}>
+          {[["current","Current",cnt.current],["inactive","Inactive",cnt.inactive],["all","All",cnt.all]].map(([k,l,n])=>(
+            <button key={k} onClick={()=>{setView(k);setFilterStatus("all");}} style={{border:"none",borderRadius:9,padding:"7px 12px",cursor:"pointer",fontWeight:700,fontSize:12.5,background:view===k?"#fff":"transparent",color:view===k?"#047857":"#475569",boxShadow:view===k?"0 1px 3px rgba(15,23,42,.15)":"none"}}>{l} {n}</button>))}
         </div>
-      )}
-      {tab==="form"&&(
-        <StaffForm emp={selected} branches={branches} shifts={shifts} categories={categories} activeOrgId={activeOrgId} user={user} notify={notify}
-          onSave={async(data)=>{
-            try{
-              if(selected) await PATCH(`/api/employees/${selected.id}`,data);
-              else await POST("/api/employees",{...data,org_id:activeOrgId});
-              notify(selected?"Staff updated ✓":"Staff added ✓"); load(); setSelected(null); setTab("list");
-            }catch(e){notify(e.message,"error");}
-          }}
-          onCancel={()=>{setSelected(null);setTab("list");}}
-        />
-      )}
+        <input style={{...S.input,marginBottom:0,flex:"0 1 190px",height:38,padding:"0 12px"}} placeholder="Search name or phone" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select style={{...S.select,marginBottom:0,width:150,height:38,padding:"0 10px",fontSize:13}} value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
+          <option value="all">All branches</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <select style={{...S.select,marginBottom:0,width:130,height:38,padding:"0 10px",fontSize:13}} value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}>
+          <option value="all">All status</option>{Object.entries(STATUS_CFG).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}<option value="removed">Removed</option>
+        </select>
+        <span style={{flex:1}}/>
+        <span style={{fontSize:12.5,color:"#475569",fontWeight:600,display:"flex",gap:10}}><span style={{color:"#1d4ed8"}}>♂ Male</span><span style={{color:"#be185d"}}>♀ Female</span></span>
+        <button style={{...S.btn,width:"auto",marginTop:0,padding:"0 16px",height:38,fontSize:13.5}} onClick={()=>setModal({emp:null})}>+ Add staff</button>
+      </div>
+
+      <div style={{position:"relative",paddingLeft:24}}>
+        <div style={{display:"inline-flex",alignItems:"center",gap:8,background:"#0f172a",color:"#fff",borderRadius:10,padding:"6px 12px",fontWeight:700,fontSize:13.5,marginLeft:-24}}><Ic n="building-2" size={15}/>Organisation<span style={{background:"rgba(255,255,255,.18)",borderRadius:20,padding:"0 8px",fontSize:12}}>{list.length}</span></div>
+        <div style={{position:"absolute",left:7,top:30,bottom:20,width:2,background:"#cbd5e1"}}/>
+        {groups.map(g=>(
+          <div key={g.id} style={{position:"relative",marginTop:12}}>
+            <div style={{position:"absolute",left:-17,top:16,width:17,height:2,background:"#cbd5e1"}}/>
+            <div style={{display:"inline-flex",alignItems:"center",gap:8,background:"#fff",border:"1px solid #cbd5e1",color:"#0f172a",borderRadius:10,padding:"5px 12px",fontWeight:700,fontSize:13.5}}><Ic n="landmark" size={15}/>{g.name}<span style={{background:"#e2e8f0",borderRadius:20,padding:"0 8px",fontSize:12}}>{g.arr.length}</span></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:"8px 6px",marginTop:8,paddingLeft:6}}>{g.arr.map(dot)}</div>
+          </div>))}
+        {list.length===0&&<Empty icon="👥" msg={view==="inactive"?"No terminated, suspended or removed staff":"No staff found"}/>}
+      </div>
+
+      {modal&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(15,23,42,.55)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:300,padding:12}} onClick={()=>setModal(null)}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:18,width:"100%",maxWidth:780,maxHeight:"92vh",overflowY:"auto",padding:20,boxShadow:"0 24px 60px rgba(0,0,0,.35)",animation:"fadeUp .25s ease"}}>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12,flexWrap:"wrap"}}>
+              {me?<span style={{width:46,height:46,borderRadius:"50%",border:`2.5px solid ${GC[mg]||"#94a3b8"}`,color:GC[mg]||"#64748b",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>{(me.name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase()}</span>:null}
+              <div style={{flex:1,minWidth:160}}>
+                <p style={{fontWeight:700,fontSize:17,color:"#0f172a"}}>{me?me.name:"Add new staff"}</p>
+                {me&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
+                  {mg&&<span style={{background:`${GC[mg]}18`,color:GC[mg],border:`1px solid ${GC[mg]}55`,fontSize:12,fontWeight:700,padding:"1px 9px",borderRadius:20}}>{mg==="female"?"♀ Female":"♂ Male"}</span>}
+                  <span style={{background:msc.bg,color:msc.color,fontSize:12,fontWeight:700,padding:"1px 9px",borderRadius:20}}>{msc.label}</span>
+                  <span style={{background:"#f1f5f9",color:"#334155",fontSize:12,fontWeight:700,padding:"1px 9px",borderRadius:20}}>{ROLE_CFG[me.role]?.label}</span>
+                  <span style={{color:"#475569",fontSize:12.5}}>{me.designation||""}{me.branch_name?` · ${me.branch_name}`:""}</span>
+                </div>}
+              </div>
+              {me&&<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                <button style={{...S.outline,padding:"0 12px",height:36,fontSize:12.5}} onClick={()=>setHistEmp(me)}>History</button>
+                {!mgone&&<StatusBtn emp={me} onChange={async(...a)=>{await changeStatus(...a);setModal(null);}}/>}
+                {mgone&&canManage&&<button style={{...S.btn,width:"auto",marginTop:0,padding:"0 12px",height:36,fontSize:12.5}} onClick={async()=>{await reinstate(me);setModal(null);}}>Reinstate</button>}
+                {!mgone&&canManage&&<button onClick={async()=>{await deleteEmp(me);setModal(null);}} style={{...S.outline,padding:"0 12px",height:36,fontSize:12.5,borderColor:"#fecdd3",color:"#be123c"}}>Delete</button>}
+              </div>}
+              <button onClick={()=>setModal(null)} style={{...S.iconBtn}} aria-label="Close">✕</button>
+            </div>
+            <StaffForm key={me?me.id:"new"} emp={me} branches={branches} shifts={shifts} categories={categories} activeOrgId={activeOrgId} user={user} notify={notify} onSave={saveStaff} onCancel={()=>setModal(null)}/>
+          </div>
+        </div>)}
       {histEmp&&<StaffHistory emp={histEmp} activeOrgId={activeOrgId} onClose={()=>setHistEmp(null)}/>}
     </div>
   );
@@ -1633,37 +1640,38 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
     role:emp?.role||"employee",designation:emp?.designation||"",salary:emp?.salary||"",
     default_shift_id:emp?.default_shift_id||"",manager_id:emp?.manager_id||"",
     date_of_joining:emp?.date_of_joining?String(emp.date_of_joining).split('T')[0]:today(),employee_code:emp?.employee_code||"",
-    job_category_id:emp?.job_category_id||"",is_field:!!emp?.is_field,
+    job_category_id:emp?.job_category_id||"",is_field:!!emp?.is_field,gender:emp?.gender||"",
   });
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  const inp=(k,label,t="text")=><div key={k}><label style={S.label}>{label}</label><input style={S.input} type={t} placeholder={label} value={f[k]} onChange={e=>set(k,e.target.value)}/></div>;
+  const gbtn=(v,label,c)=><button key={v} type="button" onClick={()=>set("gender",f.gender===v?"":v)} style={{flex:1,minHeight:42,borderRadius:12,cursor:"pointer",fontWeight:700,fontSize:14,border:`1.5px solid ${f.gender===v?c:"#cbd5e1"}`,background:f.gender===v?`${c}16`:"#fff",color:f.gender===v?c:"#475569"}}>{label}</button>;
   return(
-    <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
-      <p style={{color:C.g800,fontWeight:700,fontSize:16,marginBottom:14}}>{isEdit?"Edit Staff":"Add New Staff"}</p>
-      {[["name","Full Name","text"],["phone","Phone Number","tel"],["designation","Designation","text"],["salary","Monthly Salary (₹)","number"],["employee_code","Employee Code","text"],["date_of_joining","Date of Joining","date"]].map(([k,ph,t])=>(
-        <div key={k}><label style={S.label}>{ph}</label><input style={S.input} type={t} placeholder={ph} value={f[k]} onChange={e=>set(k,e.target.value)}/></div>
-      ))}
-      {!isEdit&&<div><label style={S.label}>Password</label><input style={S.input} type="password" placeholder="Default password" value={f.password} onChange={e=>set("password",e.target.value)}/></div>}
-      <label style={S.label}>Branch</label>
-      <select style={S.select} value={f.branch_id} onChange={e=>set("branch_id",e.target.value)}>
-        {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-      </select>
-      <label style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0 14px",cursor:"pointer",color:"#334155",fontSize:14,fontWeight:600}}><input type="checkbox" checked={!!f.is_field} onChange={e=>set("is_field",e.target.checked)} style={{width:20,height:20,accentColor:"#047857"}}/>Field staff — checks in at the store, can check out from anywhere</label>
-      <label style={S.label}>Role</label>
-      <select style={S.select} value={f.role} onChange={e=>set("role",e.target.value)}>
-        <option value="employee">Employee</option>
-        <option value="branch_admin">Branch Admin</option>
-        {(user.role==="super_admin"||user.role==="org_admin")&&<option value="org_admin">Org Admin</option>}
-      </select>
-      <label style={S.label}>Job Category</label>
-      <select style={S.select} value={f.job_category_id} onChange={e=>set("job_category_id",e.target.value)}>
-        <option value="">No category assigned</option>
-        {(categories||[]).map(c=><option key={c.id} value={c.id}>{c.name} · {c.sunday_off?"Sun off":"7-day"} · CL:{c.cl_per_month} SL:{c.sl_per_month}</option>)}
-      </select>
-      <label style={S.label}>Default Shift</label>
-      <select style={S.select} value={f.default_shift_id} onChange={e=>set("default_shift_id",e.target.value)}>
-        <option value="">None</option>{shifts.map(s=><option key={s.id} value={s.id}>{s.name} · {s.start_time?.slice(0,5)}–{s.end_time?.slice(0,5)}</option>)}
-      </select>
-      <div style={{display:"flex",gap:10}}>
+    <div>
+      <label style={S.label}>Gender</label>
+      <div style={{display:"flex",gap:8,marginBottom:12,maxWidth:360}}>{gbtn("male","♂  Male","#1d4ed8")}{gbtn("female","♀  Female","#be185d")}</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",columnGap:14}}>
+        {inp("name","Full Name")}{inp("phone","Phone Number","tel")}{inp("designation","Designation")}{inp("salary","Monthly Salary (₹)","number")}
+        {inp("employee_code","Employee Code")}{inp("date_of_joining","Date of Joining","date")}
+        {!isEdit&&<div><label style={S.label}>Password</label><input style={S.input} type="password" placeholder="Default password" value={f.password} onChange={e=>set("password",e.target.value)}/></div>}
+        <div><label style={S.label}>Branch</label>
+          <select style={S.select} value={f.branch_id} onChange={e=>set("branch_id",e.target.value)}>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+        <div><label style={S.label}>Role</label>
+          <select style={S.select} value={f.role} onChange={e=>set("role",e.target.value)}>
+            <option value="employee">Employee</option><option value="branch_admin">Branch Admin</option>
+            {(user.role==="super_admin"||user.role==="org_admin")&&<option value="org_admin">Org Admin</option>}
+          </select></div>
+        <div><label style={S.label}>Job Category</label>
+          <select style={S.select} value={f.job_category_id} onChange={e=>set("job_category_id",e.target.value)}>
+            <option value="">No category assigned</option>
+            {(categories||[]).map(c=><option key={c.id} value={c.id}>{c.name} · {c.sunday_off?"Sun off":"7-day"} · CL:{c.cl_per_month} SL:{c.sl_per_month}</option>)}
+          </select></div>
+        <div><label style={S.label}>Default Shift</label>
+          <select style={S.select} value={f.default_shift_id} onChange={e=>set("default_shift_id",e.target.value)}>
+            <option value="">None</option>{shifts.map(s=><option key={s.id} value={s.id}>{s.name} · {s.start_time?.slice(0,5)}–{s.end_time?.slice(0,5)}</option>)}
+          </select></div>
+      </div>
+      <label style={{display:"flex",alignItems:"center",gap:10,padding:"4px 0 14px",cursor:"pointer",color:"#334155",fontSize:14,fontWeight:600}}><input type="checkbox" checked={!!f.is_field} onChange={e=>set("is_field",e.target.checked)}/> Field staff (check in at store, check out from anywhere)</label>
+      <div style={{display:"flex",gap:10,maxWidth:480}}>
         <button style={{...S.btn,flex:1}} onClick={()=>onSave(f)}>{isEdit?"Save changes":"Add staff"}</button>
         <button onClick={onCancel} style={{...S.outline,flex:1}}>Cancel</button>
       </div>
@@ -2091,6 +2099,7 @@ function AdminReports({user, notify, activeOrgId}) {
 
           {list.length===0&&<Empty icon="📋" msg="No staff found"/>}
 
+          <div className="repgrid">
           {list.map(e=>{
             const isOpen = open===e.id;
             const byDate = attBy[e.id]||{};
@@ -2098,7 +2107,7 @@ function AdminReports({user, notify, activeOrgId}) {
             const myMins = Object.values(byDate).flat().reduce((s,r)=>s+(recMins(r)||0),0);
             const showSalary = !isBA && tab==="salary";
             return(
-              <div key={e.id} style={{background:C.card,borderRadius:22,marginBottom:12,overflow:"hidden"}}>
+              <div key={e.id} style={{background:C.card,borderRadius:16,overflow:"hidden",gridColumn:isOpen?"1 / -1":"auto",alignSelf:"start"}}>
                 <button onClick={()=>setOpen(isOpen?null:e.id)} style={{width:"100%",background:"transparent",border:"none",cursor:"pointer",padding:14,display:"flex",alignItems:"center",gap:12,textAlign:"left",color:"inherit"}}>
                   <Avatar name={e.name}/>
                   <div style={{flex:1,minWidth:0}}>
@@ -2161,6 +2170,7 @@ function AdminReports({user, notify, activeOrgId}) {
               </div>
             );
           })}
+          </div>
         </>
       )}
     </div>
@@ -2313,10 +2323,9 @@ function BottomNav({items, page, setPage}) {
 
 function TabBar({tabs, active, onChange}) {
   return(
-    <div style={{background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:16,display:"flex",padding:4,marginBottom:16,gap:4}}>
-      {tabs.map(([k,l])=>(
-        <button key={k} onClick={()=>onChange(k)} style={{flex:1,background:active===k?"linear-gradient(135deg,#047857,#0e7490)":"transparent",border:"none",borderRadius:12,padding:"9px 6px",minHeight:40,cursor:"pointer",color:active===k?"#ffffff":"#475569",fontWeight:700,fontSize:13,boxShadow:active===k?"0 6px 16px rgba(34,211,238,.25)":"none"}}>{l}</button>
-      ))}
+    <div style={{background:"linear-gradient(135deg,rgba(4,120,87,.16),rgba(14,116,144,.12))",backdropFilter:"blur(14px) saturate(170%)",WebkitBackdropFilter:"blur(14px) saturate(170%)",border:"1px solid rgba(255,255,255,.75)",boxShadow:"0 4px 18px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.9)",borderRadius:16,display:"flex",padding:4,marginBottom:12,gap:4}}>
+      {tabs.map(([k,l])=>{const on=active===k; return(
+        <button key={k} onClick={()=>onChange(k)} style={{flex:1,borderRadius:12,padding:"8px 6px",minHeight:38,cursor:"pointer",fontWeight:700,fontSize:13,...(on?{background:"linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.55))",backdropFilter:"blur(10px)",WebkitBackdropFilter:"blur(10px)",border:"1px solid rgba(4,120,87,.45)",color:"#065f46",boxShadow:"0 4px 14px rgba(4,120,87,.22), inset 0 1px 0 #fff"}:{background:"transparent",border:"1px solid transparent",color:"#334155"})}}>{l}</button>);})}
     </div>
   );
 }
@@ -2511,48 +2520,39 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
             <Tile label="On leave" value={daySummary.leave} tone="violet" icon="notebook-pen"/>
           </div>
 
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:10}}>
           {filteredEmps.map(emp => {
             const st = getStatus(emp.id, selDate);
             const recs = getRecs(emp.id, selDate);
             const rec = recs[0];
+            const palette={present:["#047857","#ecfdf5","#6ee7b7"],late:["#b45309","#fffbeb","#fcd34d"],absent:["#be123c","#fff1f2","#fda4af"],leave:["#6d28d9","#f5f3ff","#c4b5fd"],future:["#64748b","#f8fafc","#e2e8f0"]}[st.type]||["#64748b","#f8fafc","#e2e8f0"];
+            const [c,bg,bd]=palette;
+            const w = rec ? (rec.worked_mins!=null ? Number(rec.worked_mins) : (rec.check_out_time ? Math.max(0,toM(rec.check_out_time)-toM(rec.check_in_time)) : null)) : null;
             return (
-              <div key={emp.id} style={{ background: C.card, borderRadius: 20, padding: "14px 16px", marginBottom: 10, borderLeft: `4px solid ${st.color}` }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-                  <Avatar name={emp.name} size={38}/>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ color: "#0f172a", fontWeight:700 }}>{emp.name}</p>
-                    <p style={{ color: "#475569", fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
-                    {recs.map((r,i)=>{
-                      const w = r.worked_mins!=null ? Number(r.worked_mins) : (r.check_out_time ? Math.max(0,toM(r.check_out_time)-toM(r.check_in_time)) : null);
-                      return(
-                        <p key={r.id||i} style={{ color: "#475569", fontSize: 13, marginTop: 5 }}>
-                          {recs.length>1&&<span style={{color:"#64748b",fontWeight:700}}>S{r.slot||i+1} </span>}
-                          ▶ <strong style={{ color: "#047857" }}>{String(r.check_in_time).slice(0,5)}</strong>
-                          &nbsp; ⏹ {r.check_out_time ? <strong style={{ color: "#4338ca" }}>{String(r.check_out_time).slice(0,5)}</strong> : <strong style={{color:"#b45309"}}>running</strong>}
-                          {w!=null && <span> &nbsp; ⏱ {Math.floor(w / 60)}h {w % 60}m</span>}
-                          {r.is_late && <span style={{ color: "#b45309" }}> · {r.late_mins}m late</span>}
-                          {r.is_auto_checkout && <span style={{ color: "#6d28d9" }}> · auto out</span>}
-                        </p>);
-                    })}
-                    {rec?.admin_edited && <p style={{ color: "#6d28d9", fontSize:12, marginTop: 2 }}>✏ Admin edited</p>}
-                    {rec?.notes && <p style={{ color: "#475569", fontSize:12 }}>{rec.notes}</p>}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-                    <span style={{ background: st.bg, color: st.color, border: `1px solid ${st.color}55`, fontSize: 12.5, padding: "4px 12px", borderRadius: 20, fontWeight:700 }}>{st.type === "absent" ? "Absent" : st.type === "present" ? "Present" : st.type === "late" ? `Late ${rec?.late_mins || ""}m` : st.type === "future" ? "Upcoming" : st.label}</span>
-                    <button onClick={() => openEdit(emp.id, selDate, emp.name)}
-                      style={{ background: "#f1f5f9", border: "1px solid #e2e8f0", borderRadius: 10, color: "#334155", padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>✏️ Edit</button>
-                  </div>
+              <button key={emp.id} onClick={() => openEdit(emp.id, selDate, emp.name)} title="Tap to edit"
+                style={{aspectRatio:"1 / 1",textAlign:"left",background:bg,border:`1.5px solid ${bd}`,borderRadius:14,padding:"10px 9px",display:"flex",flexDirection:"column",justifyContent:"space-between",cursor:"pointer",overflow:"hidden",minWidth:0}}>
+                <div style={{width:"100%"}}>
+                  <p style={{color:"#0f172a",fontWeight:700,fontSize:13.5,lineHeight:1.2,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{emp.name}</p>
+                  <p style={{color:"#475569",fontSize:12,marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{emp.designation||""}{emp.branch_name?` · ${emp.branch_name}`:""}</p>
                 </div>
-              </div>
+                <div style={{fontSize:12.5,color:"#334155",lineHeight:1.35,width:"100%"}}>
+                  {recs.slice(0,2).map((r,i)=>(
+                    <div key={r.id||i}>{recs.length>1&&<b style={{color:"#64748b"}}>S{r.slot||i+1} </b>}<b style={{color:"#047857"}}>{String(r.check_in_time).slice(0,5)}</b> → {r.check_out_time?<b style={{color:"#4338ca"}}>{String(r.check_out_time).slice(0,5)}</b>:<b style={{color:"#b45309"}}>on</b>}</div>))}
+                  {w!=null&&<div>{Math.floor(w/60)}h {w%60}m{rec&&rec.is_late?` · ${rec.late_mins}m late`:""}</div>}
+                  {rec?.admin_edited&&<div style={{color:"#6d28d9"}}>edited</div>}
+                  <div style={{marginTop:3,display:"inline-block",background:c,color:"#fff",borderRadius:20,padding:"1px 9px",fontSize:12,fontWeight:700}}>{st.type==="absent"?"Absent":st.type==="present"?"Present":st.type==="late"?"Late":st.type==="leave"?(st.label||"Leave"):"—"}</div>
+                </div>
+              </button>
             );
           })}
+          </div>
           {filteredEmps.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>👥</p><p style={{ color: "#475569", fontSize: 15 }}>No employees found</p></div>}
         </div>
       )}
 
       {/* MONTH VIEW */}
       {view === "month" && (
-        <div style={{ overflowX: "auto", background: C.card, borderRadius: 22, padding: 10 }} className="noscroll">
+        <div className="monthscroll" style={{ overflowX: "scroll", background: C.card, borderRadius: 16, padding: 10, maxHeight: "calc(100vh - 250px)", overflowY: "auto" }}>
           <table style={{ borderCollapse: "separate", borderSpacing: 3, minWidth: "100%", fontSize: 12 }}>
             <thead>
               <tr>
@@ -2939,69 +2939,46 @@ function AdminDailyBoard({ notify, activeOrgId }) {
 
   if (loading) return <Spinner />;
 
+  const TC={present:["#047857","#ecfdf5","#6ee7b7"],late:["#b45309","#fffbeb","#fcd34d"],absent:["#be123c","#fff1f2","#fda4af"],leave:["#6d28d9","#f5f3ff","#c4b5fd"]};
+  const order={late:0,present:1,leave:2,absent:3};
+  const shown=(tab==="all"?emps:tab==="present"?currentList.filter(x=>getEmpStatus(x).status==="present"):currentList).slice().sort((p,q)=>order[getEmpStatus(p).status]-order[getEmpStatus(q).status]||String(p.name).localeCompare(String(q.name)));
   return (
-    <div style={{ padding: 20 }}>
-      <h2 style={{ color: "#047857", fontSize: 22, fontWeight:700, marginBottom: 16 }}>Daily Board</h2>
-
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="date" value={date} onChange={e => setDate(e.target.value)} />
-        <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "11px 12px", fontSize: 13, outline: "none", flex: 1 }} value={selBranch} onChange={e => setSelBranch(e.target.value)}>
+    <div style={{ padding: "14px 16px" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <input style={{ background: "#fff", border: "1.5px solid #cbd5e1", borderRadius: 10, color: "#0f172a", padding: "0 12px", height: 38, fontSize: 13.5, outline: "none" }} type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <select style={{ background: "#fff", border: "1.5px solid #cbd5e1", borderRadius: 10, color: "#0f172a", padding: "0 10px", height: 38, fontSize: 13.5, outline: "none" }} value={selBranch} onChange={e => setSelBranch(e.target.value)}>
           <option value="all">All branches</option>
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
+        {[["all","All",emps.length,"#0f172a"],["present","Present",present.length-late.length,"#047857"],["late","Late",late.length,"#b45309"],["absent","Absent",absent.length,"#be123c"],["leave","Leave",onLeave.length,"#6d28d9"]].map(([k,l,n,c])=>(
+          <button key={k} onClick={()=>setTab(k)} style={{height:38,padding:"0 14px",borderRadius:10,cursor:"pointer",fontWeight:700,fontSize:13,border:`1.5px solid ${tab===k?c:"#e2e8f0"}`,background:tab===k?`${c}14`:"#fff",color:c}}>{l} <span style={{fontWeight:700}}>{n}</span></button>))}
+        <button onClick={load} style={{height:38,padding:"0 14px",borderRadius:10,border:"1.5px solid #cbd5e1",background:"#fff",color:"#047857",fontWeight:700,fontSize:13,cursor:"pointer"}}><Ic n="refresh-cw" size={14}/> Refresh</button>
       </div>
-
-      {/* Summary */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
-        {[["Present", present.length, "#15803d"], ["Late", late.length, "#b45309"], ["Absent", absent.length, "#b91c1c"], ["Leave", onLeave.length, "#6d28d9"]].map(([l, v, c]) => (
-          <div key={l} onClick={() => setTab(l.toLowerCase())} style={{ background: C.card, borderRadius: 14, padding: "12px 8px", textAlign: "center", boxShadow: "0 2px 8px #00000066", cursor: "pointer", outline: tab === l.toLowerCase() ? `2px solid ${c}` : "none" }}>
-            <p style={{ color: c, fontSize: 22, fontWeight:700 }}>{v}</p>
-            <p style={{ color: "#475569", fontSize:12 }}>{l}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 16, overflowX: "auto" }}>
-        {[["present", `✅ Present (${present.length})`], ["late", `⚠ Late (${late.length})`], ["absent", `❌ Absent (${absent.length})`], ["leave", `🌿 Leave (${onLeave.length})`]].map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)}
-            style={{ background: tab === k ? "#16a34a" : "rgba(34,197,94,.14)", border: "none", borderRadius: 20, padding: "7px 14px", cursor: "pointer", color: tab === k ? "#fff" : "#475569", fontWeight: 700, fontSize: 12, whiteSpace: "nowrap" }}>{l}</button>
-        ))}
-      </div>
-
-      <button onClick={load} style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#15803d", padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", marginBottom: 14 }}>🔄 Refresh</button>
-
-      {currentList.map(emp => {
-        const es = getEmpStatus(emp);
-        const sc = statusColor[es.status] || "#475569";
-        return (
-          <div key={emp.id} style={{ background: C.card, borderRadius: 16, padding: "14px 16px", marginBottom: 10, boxShadow: "0 2px 8px #00000066", borderLeft: `4px solid ${sc}` }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div style={{ flex: 1 }}>
-                <p style={{ color: "#0f172a", fontWeight:700 }}>{emp.name}</p>
-                <p style={{ color: "#475569", fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
-                {(es.status === "present" || es.status === "late") && (
-                  <p style={{ color: "#475569", fontSize: 13, marginTop: 4 }}>
-                    ▶ <strong style={{ color: "#15803d" }}>{es.cin}</strong>
-                    {es.cout && <> ⏹ <strong style={{ color: "#4338ca" }}>{es.cout}</strong></>}
-                    {es.workedMins != null && <span> · ⏱ {Math.floor(es.workedMins / 60)}h {es.workedMins % 60}m</span>}
-                    {es.status === "late" && <span style={{ color: "#b45309" }}> · {es.lateMins}m late</span>}
-                  </p>
-                )}
-                {es.status === "leave" && <p style={{ color: "#6d28d9", fontSize: 12, marginTop: 3 }}>{es.type}{es.reason ? ` · ${es.reason}` : ""}</p>}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:10}}>
+        {shown.map(emp=>{
+          const es=getEmpStatus(emp); const [c,bg,bd]=TC[es.status]||TC.absent;
+          const w=es.workedMins!=null?`${Math.floor(es.workedMins/60)}h ${es.workedMins%60}m`:"";
+          return(
+            <div key={emp.id} style={{aspectRatio:"1 / 1",background:bg,border:`1.5px solid ${bd}`,borderRadius:14,padding:"10px 9px",display:"flex",flexDirection:"column",justifyContent:"space-between",overflow:"hidden",minWidth:0}}>
+              <div>
+                <p style={{color:"#0f172a",fontWeight:700,fontSize:13.5,lineHeight:1.2,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{emp.name}</p>
+                <p style={{color:"#475569",fontSize:12,marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{emp.designation||"Staff"}</p>
               </div>
-              <span style={{ background: `${sc}18`, color: sc, fontSize: 12, padding: "4px 12px", borderRadius: 20, fontWeight: 700 }}>
-                {es.status === "present" ? "Present" : es.status === "late" ? `Late ${es.lateMins}m` : es.status === "absent" ? "Absent" : es.type || "Leave"}
-              </span>
-            </div>
-          </div>
-        );
-      })}
-      {currentList.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>✅</p><p style={{ color: "#475569" }}>No employees in {tab} category</p></div>}
+              <div style={{fontSize:12.5,color:"#334155",lineHeight:1.35}}>
+                {(es.status==="present"||es.status==="late")&&<>
+                  <div>In <b style={{color:"#047857"}}>{es.cin}</b>{es.cout?<> · Out <b style={{color:"#4338ca"}}>{es.cout}</b></>:<b style={{color:"#b45309"}}> · in</b>}</div>
+                  {w&&<div>{w}</div>}
+                </>}
+                {es.status==="leave"&&<div style={{color:"#6d28d9",fontWeight:600}}>{es.type||"Leave"}</div>}
+                <div style={{marginTop:3,display:"inline-block",background:c,color:"#fff",borderRadius:20,padding:"1px 9px",fontSize:12,fontWeight:700}}>{es.status==="present"?"Present":es.status==="late"?`Late ${es.lateMins||0}m`:es.status==="absent"?"Absent":"Leave"}</div>
+              </div>
+            </div>);
+        })}
+      </div>
+      {shown.length===0&&<p style={{textAlign:"center",color:"#475569",padding:40}}>No employees in this view</p>}
     </div>
   );
 }
-
 
 function EmpAdvances({ user, notify }) {
   const [advances, setAdvances] = useState([]);

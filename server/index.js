@@ -308,7 +308,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       SELECT u.id, u.org_id, u.branch_id, u.name, u.phone, u.role,
              u.designation, u.salary, u.default_shift_id, u.is_active,
              u.status, u.manager_id, u.date_of_joining, u.employee_code,
-             u.relieving_date, u.relieving_reason, u.created_at, u.is_field,
+             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender,
              b.name AS branch_name, jc.name AS job_category_name, st.name AS default_shift_name,
              m.name AS manager_name
       FROM users u
@@ -351,17 +351,17 @@ app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), a
   try {
     const oid = orgId(req);
     const { name, phone, password, branch_id, role, designation, salary,
-      default_shift_id, manager_id, date_of_joining, employee_code, is_field } = req.body;
+      default_shift_id, manager_id, date_of_joining, employee_code, is_field, gender } = req.body;
     const hash = await bcrypt.hash(password || '1234', 10);
     const { rows } = await db(
       `INSERT INTO users
         (org_id, branch_id, name, phone, password_hash, role, designation,
-         salary, default_shift_id, manager_id, date_of_joining, employee_code, status, is_field)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13)
+         salary, default_shift_id, manager_id, date_of_joining, employee_code, status, is_field, gender)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13,$14)
        RETURNING id, name, phone, role, designation, salary`,
       [oid, branch_id, name, phone, hash, role || 'employee', designation,
         salary || 0, default_shift_id || null, manager_id || null,
-        date_of_joining || null, employee_code || null, !!is_field]
+        date_of_joining || null, employee_code || null, !!is_field, ['male','female'].includes(gender)?gender:null]
     );
     res.json(rows[0]);
   } catch (e) {
@@ -383,7 +383,7 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
   try {
     const { name, phone, branch_id, designation, salary, default_shift_id, is_active,
       status, relieving_date, relieving_reason, manager_id,
-      date_of_joining, employee_code, working_days_type, job_category_id, is_field } = req.body;
+      date_of_joining, employee_code, working_days_type, job_category_id, is_field, gender } = req.body;
     if (is_active === false && req.user.role === 'branch_admin') {
       return res.status(403).json({ error: 'Only Org Admin or Super Admin can remove staff' });
     }
@@ -394,7 +394,7 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
       `UPDATE users SET name=$1, phone=$2, branch_id=$3, designation=$4, salary=$5,
         default_shift_id=$6, is_active=$7, status=$8, relieving_date=$9,
         relieving_reason=$10, manager_id=$11, date_of_joining=$12,
-        employee_code=$13, working_days_type=$14, job_category_id=$15, is_field=$17,
+        employee_code=$13, working_days_type=$14, job_category_id=$15, is_field=$17, gender=$18,
         updated_at=now() WHERE id=$16`,
       [
         name ?? c.name,
@@ -412,7 +412,8 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
         employee_code !== undefined ? (employee_code||null) : c.employee_code,
         working_days_type ?? c.working_days_type ?? 30,
         job_category_id !== undefined ? (job_category_id||null) : c.job_category_id,
-        req.params.id, is_field ?? c.is_field ?? false
+        req.params.id, is_field ?? c.is_field ?? false,
+        gender !== undefined ? (['male','female'].includes(gender)?gender:null) : c.gender
       ]
     );
     res.json({ ok: true });
@@ -2329,6 +2330,7 @@ async function ensureSchema() {
     const uT = u.rows[0]?.data_type || 'uuid';
     const pk = idT === 'uuid' ? 'uuid PRIMARY KEY DEFAULT gen_random_uuid()' : 'SERIAL PRIMARY KEY';
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_field boolean DEFAULT false`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS gender text`);
     await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS missed_checkout_penalty numeric DEFAULT 50`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS break_mins integer DEFAULT 0`);
