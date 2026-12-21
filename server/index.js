@@ -89,6 +89,25 @@ const nowIST = () => {
 };
 
 const pad = (n) => String(n).padStart(2, '0');
+// month-end as YYYY-MM-DD with no timezone drift (toISOString() in IST shifted it back a day)
+const lastDayStr = (y, m) => `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
+const dkey = (d) => d instanceof Date ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}` : String(d).slice(0, 10);
+const distinctPresent = (att) => new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date))).size;
+// working days that have actually elapsed (future days are not "absent"); today counts only if the person is present
+function elapsedWorkDays(y, m, sundayOff, presentToday) {
+  const today = nowIST().date;
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let c = 0;
+  for (let d = 1; d <= dim; d++) {
+    const ds = `${y}-${pad(m)}-${pad(d)}`;
+    if (ds > today) break;
+    if (ds === today && !presentToday) break;
+    if (sundayOff && new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0) continue;
+    c++;
+  }
+  return c;
+}
+const presentOn = (att, ds) => att.some(a => a.check_in_time && dkey(a.date) === ds);
 
 // ── AUTH MIDDLEWARE ───────────────────────────────────────────
 function auth(roles = []) {
@@ -662,7 +681,7 @@ app.get('/api/attendance', auth(), async (req, res) => {
       if (employee_id) { params.push(employee_id); sql += ` AND ar.employee_id = $${params.length}`; }
     }
     else if (employee_id) { params.push(employee_id); sql += ` AND ar.employee_id = $${params.length}`; }
-    sql += ' ORDER BY ar.date DESC, COALESCE(ar.slot,1) ASC, u.name LIMIT 500';
+    sql += ' ORDER BY ar.date DESC, COALESCE(ar.slot,1) ASC, u.name LIMIT 8000';
     const { rows } = await db(sql, params);
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -975,7 +994,7 @@ app.get('/api/leaves', auth(), async (req, res) => {
     const oid = orgId(req);
     const { from, to, employee_id } = req.query;
     let sql = `
-      SELECT l.*, u.name AS employee_name, r.name AS recorded_by_name
+      SELECT l.*, l.date::text AS date, u.name AS employee_name, r.name AS recorded_by_name
       FROM leaves l
       JOIN users u ON u.id = l.employee_id
       LEFT JOIN users r ON r.id = l.recorded_by
@@ -986,7 +1005,7 @@ app.get('/api/leaves', auth(), async (req, res) => {
     else if (employee_id) { params.push(employee_id); sql += ` AND l.employee_id=$${params.length}`; }
     if (from) { params.push(from); sql += ` AND l.date::text>=$${params.length}`; }
     if (to) { params.push(to); sql += ` AND l.date::text<=$${params.length}`; }
-    sql += ' ORDER BY l.date DESC LIMIT 500';
+    sql += ' ORDER BY l.date DESC LIMIT 5000';
     const { rows } = await db(sql, params);
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -1083,7 +1102,7 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     const y = parseInt(req.query.year || now.getFullYear());
     const m = parseInt(req.query.month || (now.getMonth() + 1));
     const from = `${y}-${pad(m)}-01`;
-    const to = new Date(y, m, 0).toISOString().split('T')[0];
+    const to = lastDayStr(y, m);
 
     const [{ rows: settRows }, { rows: att }, { rows: lvs }, { rows: uRows }, { rows: advRows }] = await Promise.all([
       db('SELECT * FROM org_settings WHERE org_id=$1', [req.user.org_id]),
@@ -1111,7 +1130,8 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     `, [req.user.id]).catch(()=>({rows:[]}));
     const cat = catRows[0];
 
-    const presentDays = att.filter(a => a.check_in_time).length;
+    const presentDays = distinctPresent(att);
+    const halfDays = lvs.filter(l => l.type === 'half_day').length;
     const lateDays = att.filter(a => a.is_late && a.approval_status !== 'rejected').length;
     const clUsed = lvs.filter(l => l.type === 'casual').length;
     const slUsed = lvs.filter(l => l.type === 'sick').length;
@@ -1132,7 +1152,8 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     const daysInMth_ = new Date(y,m,0).getDate();
     const sunCount_ = (()=>{let c=0;const d=new Date(y,m-1,1);while(d.getMonth()===m-1){if(d.getDay()===0)c++;d.setDate(d.getDate()+1);}return c;})();
     const workingDaysInMonth = uRows[0]?.sunday_off ? daysInMth_ - sunCount_ : daysInMth_;
-    const absentDays = Math.max(0, workingDaysInMonth - presentDays);
+    const inProgress = lastDayStr(y, m) >= nowIST().date && from <= nowIST().date;
+    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!uRows[0]?.sunday_off, presentOn(att, nowIST().date)) - presentDays);
     const deductedDays = Math.max(0, absentDays) + (halfDays * 0.5);
     const paidDays = Math.max(0, Math.min(30, 30 - deductedDays));
     const earnedGross = paidDays * dailyRate;
@@ -1169,7 +1190,7 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     res.json({
       salary, workingDays: divisor, presentDays, lateDays, clUsed, slUsed,
       clAllowed, slAllowed, clExcess, slExcess,
-      unauthLeaves, noShows, normalLates, excessLates, halfDays, absentDays, paidDays,
+      unauthLeaves, noShows, normalLates, excessLates, halfDays, absentDays, paidDays, inProgress,
       dailyRate, earnedGross, lateDeductions,
       leaveDeductions, noShowDeductions, earlyDeductions,
       earlyCheckouts, advanceDeduction, adjBonus, adjDeduction,
@@ -1190,7 +1211,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
     const y = parseInt(req.query.year || now.getFullYear());
     const m = parseInt(req.query.month || (now.getMonth() + 1));
     const from = `${y}-${pad(m)}-01`;
-    const to = new Date(y, m, 0).toISOString().split('T')[0];
+    const to = lastDayStr(y, m);
 
     const [{ rows: emps }, { rows: settRows }] = await Promise.all([
       db(`SELECT u.id, u.name, u.designation, u.salary, u.status,
@@ -1220,7 +1241,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
         return c;
       })();
       const wdim = isSundayOff ? daysInMth - sundayCount : daysInMth;
-      const presentDays = att.filter(a => a.check_in_time).length;
+      const presentDays = distinctPresent(att);
       const lateDays = att.filter(a => a.is_late && a.approval_status !== 'rejected').length;
       const unauthLeaves = lvs.filter(l => l.type === 'unauthorized').length;
       const noShows = lvs.filter(l => l.type === 'noshow').length;
@@ -1234,7 +1255,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       const wdm = 30;
       const dailyRate = emp.salary / wdm;
       // paidDays based on actual attendance
-      const absentDays = Math.max(0, wdim - presentDays);
+      const absentDays = Math.max(0, elapsedWorkDays(y, m, !!isSundayOff, presentOn(att, nowIST().date)) - presentDays);
       const paidDays = Math.max(0, Math.min(30, 30 - (absentDays + halfDays * 0.5)));
       const earnedGross = paidDays * dailyRate;
       const excessLates = Math.max(0, lateDays - (s.max_allowed_lates_per_month || 3));
@@ -1265,7 +1286,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       };
     }));
 
-    res.json({ year: y, month: m, from, to, report, total: report.reduce((s, r) => s + r.netEarned, 0) });
+    res.json({ year: y, month: m, from, to, inProgress: (lastDayStr(y, m) >= nowIST().date && from <= nowIST().date), report, total: report.reduce((s, r) => s + r.netEarned, 0) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1806,7 +1827,7 @@ app.get('/api/kpi-scores', auth(), async (req, res) => {
     const y = parseInt(year || new Date().getFullYear());
     const m = parseInt(month || (new Date().getMonth()+1));
     const from = `${y}-${String(m).padStart(2,'0')}-01`;
-    const to = new Date(y,m,0).toISOString().split('T')[0];
+    const to = lastDayStr(y, m);
 
     // Get all KPI templates with their entries for this month
     let sql = `
@@ -2025,7 +2046,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
     if(empId !== req.user.id && !['super_admin','org_admin','branch_admin'].includes(req.user.role))
       return res.status(403).json({ error:'Forbidden' });
     const from = `${y}-${String(m).padStart(2,'0')}-01`;
-    const to = new Date(y,m,0).toISOString().split('T')[0];
+    const to = lastDayStr(y, m);
     const { rows:[emp] } = await db(`
       SELECT u.*, b.name AS branch_name, o.name AS org_name,
              jc.name AS job_category_name, jc.working_days_type AS cat_working_days,
@@ -2062,7 +2083,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
       return c;
     })();
     const workingDaysInMonth = cat_sunday_off ? daysInMonth - sundaysInMonth : daysInMonth;
-    const presentDays = att.filter(a=>a.check_in_time).length;
+    const presentDays = distinctPresent(att);
     const lateDays=att.filter(a=>a.is_late).length;
     const halfDays=lvs.filter(l=>l.type==='half_day').length;
     const clUsed=lvs.filter(l=>l.type==='casual').length;
@@ -2072,7 +2093,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
     const earlyMins=earlyOuts.reduce((s,a)=>s+Number(a.early_mins||0),0);
     const clAllowed=Number(emp.cl_per_month||0), slAllowed=Number(emp.sl_per_month||0);
     const clExcess=Math.max(0,clUsed-clAllowed), slExcess=Math.max(0,slUsed-slAllowed);
-    const absentDays = Math.max(0, workingDaysInMonth - presentDays);
+    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!cat_sunday_off, presentOn(att, nowIST().date)) - presentDays);
     const deductedDays = Math.max(0, absentDays) + (halfDays * 0.5);
     const paidDays = Math.max(0, Math.min(30, 30 - deductedDays));
     const earnedGross = paidDays * dailyRate;
@@ -2093,7 +2114,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
         branch_name:emp.branch_name,org_name:emp.org_name,date_of_joining:emp.date_of_joining,
         job_category:emp.job_category_name},
       period:{year:y,month:m,from,to,divisor,processDay,paidDays,deductedDays,workingDaysInMonth,absentDays},
-      attendance:{presentDays,absentDays:divisor-presentDays,lateDays,halfDays,totalDays:divisor},
+      attendance:{presentDays,absentDays,lateDays,halfDays,totalDays:divisor},
       leaves:{clUsed,clAllowed,clExcess,slUsed,slAllowed,slExcess,unauthLeaves},
       earnings:{salary,dailyRate:r(dailyRate),earnedGross:r(earnedGross)},
       deductions:{lateDeduct:r(lateDeduct),normalLates,excessLates,monthlyGrace:grace,
