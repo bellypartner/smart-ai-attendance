@@ -341,7 +341,11 @@ app.get('/api/employees/all', auth(['super_admin', 'org_admin']), async (req, re
 
 app.patch('/api/employees/:id/reinstate', auth(['super_admin', 'org_admin']), async (req, res) => {
   try {
-    await db(`UPDATE users SET is_active=true, status='active', relieving_date=NULL, relieving_reason=NULL WHERE id=$1 AND org_id=$2`, [req.params.id, orgId(req)]);
+    const oid = orgId(req);
+    const r = oid
+      ? await db(`UPDATE users SET is_active=true, status='active', relieving_date=NULL, relieving_reason=NULL WHERE id=$1 AND org_id=$2`, [req.params.id, oid])
+      : await db(`UPDATE users SET is_active=true, status='active', relieving_date=NULL, relieving_reason=NULL WHERE id=$1`, [req.params.id]);
+    if (!r.rowCount) return res.status(404).json({ error: 'Employee not found' });
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

@@ -1434,7 +1434,7 @@ function AdminStaff({user, notify, activeOrgId}) {
   };
 
   const reinstate = async (emp) => {
-    try { await PATCH(`/api/employees/${emp.id}/reinstate`,{}); notify(`${emp.name} is active again ✓`); load(); }
+    try { await PATCH(`/api/employees/${emp.id}/reinstate`,{org_id:activeOrgId}); notify(`${emp.name} is active again ✓`); load(); }
     catch(e){notify(e.message,"error");}
   };
   useEffect(()=>{if(activeOrgId)load();},[activeOrgId]);
