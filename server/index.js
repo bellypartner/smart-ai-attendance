@@ -253,7 +253,7 @@ app.patch('/api/orgs/:id/settings', auth(['super_admin', 'org_admin', 'branch_ad
       'excess_late_penalty', 'unauth_leave_penalty', 'no_show_penalty', 'casual_leave_per_month',
       'auto_checkout_time', 'min_working_hours', 'working_days_per_month', 'geo_fence_radius_meters',
       'monthly_grace_days', 'excess_late_deduction', 'chronic_late_threshold', 'chronic_late_deduction',
-      'advance_notice_days', 'max_advance_amount'];
+      'advance_notice_days', 'max_advance_amount', 'missed_checkout_penalty'];
     const updates = allowed.filter(f => req.body[f] !== undefined);
     if (!updates.length) return res.status(400).json({ error: 'Nothing to update' });
     const set = updates.map((f, i) => `${f} = $${i + 2}`).join(', ');
@@ -308,7 +308,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       SELECT u.id, u.org_id, u.branch_id, u.name, u.phone, u.role,
              u.designation, u.salary, u.default_shift_id, u.is_active,
              u.status, u.manager_id, u.date_of_joining, u.employee_code,
-             u.relieving_date, u.relieving_reason, u.created_at,
+             u.relieving_date, u.relieving_reason, u.created_at, u.is_field,
              b.name AS branch_name, jc.name AS job_category_name, st.name AS default_shift_name,
              m.name AS manager_name
       FROM users u
@@ -351,17 +351,17 @@ app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), a
   try {
     const oid = orgId(req);
     const { name, phone, password, branch_id, role, designation, salary,
-      default_shift_id, manager_id, date_of_joining, employee_code } = req.body;
+      default_shift_id, manager_id, date_of_joining, employee_code, is_field } = req.body;
     const hash = await bcrypt.hash(password || '1234', 10);
     const { rows } = await db(
       `INSERT INTO users
         (org_id, branch_id, name, phone, password_hash, role, designation,
-         salary, default_shift_id, manager_id, date_of_joining, employee_code, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active')
+         salary, default_shift_id, manager_id, date_of_joining, employee_code, status, is_field)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13)
        RETURNING id, name, phone, role, designation, salary`,
       [oid, branch_id, name, phone, hash, role || 'employee', designation,
         salary || 0, default_shift_id || null, manager_id || null,
-        date_of_joining || null, employee_code || null]
+        date_of_joining || null, employee_code || null, !!is_field]
     );
     res.json(rows[0]);
   } catch (e) {
@@ -383,7 +383,7 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
   try {
     const { name, phone, branch_id, designation, salary, default_shift_id, is_active,
       status, relieving_date, relieving_reason, manager_id,
-      date_of_joining, employee_code, working_days_type, job_category_id } = req.body;
+      date_of_joining, employee_code, working_days_type, job_category_id, is_field } = req.body;
     if (is_active === false && req.user.role === 'branch_admin') {
       return res.status(403).json({ error: 'Only Org Admin or Super Admin can remove staff' });
     }
@@ -394,7 +394,7 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
       `UPDATE users SET name=$1, phone=$2, branch_id=$3, designation=$4, salary=$5,
         default_shift_id=$6, is_active=$7, status=$8, relieving_date=$9,
         relieving_reason=$10, manager_id=$11, date_of_joining=$12,
-        employee_code=$13, working_days_type=$14, job_category_id=$15,
+        employee_code=$13, working_days_type=$14, job_category_id=$15, is_field=$17,
         updated_at=now() WHERE id=$16`,
       [
         name ?? c.name,
@@ -412,7 +412,7 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
         employee_code !== undefined ? (employee_code||null) : c.employee_code,
         working_days_type ?? c.working_days_type ?? 30,
         job_category_id !== undefined ? (job_category_id||null) : c.job_category_id,
-        req.params.id
+        req.params.id, is_field ?? c.is_field ?? false
       ]
     );
     res.json({ ok: true });
@@ -662,7 +662,8 @@ app.get('/api/attendance', auth(), async (req, res) => {
              ar.check_out_time::text AS check_out_time,
              u.name AS employee_name, u.designation,
              b.name AS branch_name, st.name AS shift_name,
-             st.start_time AS shift_start, st.end_time AS shift_end
+             st.start_time AS shift_start, st.end_time AS shift_end,
+             (SELECT b2.start_time::text FROM attendance_breaks b2 WHERE b2.record_id=ar.id AND b2.end_time IS NULL LIMIT 1) AS break_start
       FROM attendance_records ar
       JOIN users u ON u.id = ar.employee_id AND u.is_active = true
       LEFT JOIN branches b ON b.id = ar.branch_id
@@ -742,6 +743,14 @@ app.post('/api/attendance/checkin', auth(['employee','branch_admin']), async (re
       'SELECT id FROM attendance_records WHERE employee_id=$1 AND date=$2 AND check_in_time IS NOT NULL',
       [req.user.id, date]);
     if (existing.rows[0]) return res.status(400).json({ error: 'Already checked in today' });
+    // BLOCK: a previous day's check-out is still pending
+    const { rows: stale } = await db(
+      `SELECT id, date::text AS date FROM attendance_records
+       WHERE employee_id=$1 AND date::text < $2 AND check_in_time IS NOT NULL AND check_out_time IS NULL
+       ORDER BY date LIMIT 1`, [req.user.id, date]);
+    if (stale[0]) return res.json({ blocked: true, pendingRecord: stale[0],
+      error: `You did not check out on ${stale[0].date}. Request check-out approval from your manager before checking in.` });
+
     // Clear any ghost records (null check_in_time) before new checkin
     await db('DELETE FROM attendance_records WHERE employee_id=$1 AND date=$2 AND check_in_time IS NULL',
       [req.user.id, date]).catch(()=>{});
@@ -839,6 +848,10 @@ app.post('/api/attendance/checkin', auth(['employee','branch_admin']), async (re
 app.post('/api/attendance/checkout', auth(['employee','branch_admin']), async (req, res) => {
   try {
     const { date, time } = nowIST();
+    const { geo_lat, geo_lng, geo_verified, branch_id: scanBranch } = req.body || {};
+    const { rows: me } = await db('SELECT is_field FROM users WHERE id=$1', [req.user.id]);
+    // Store staff must scan the store QR to check out; field staff may check out from anywhere
+    if (!me[0]?.is_field && !scanBranch) return res.status(400).json({ error: 'Scan the store QR to check out' });
     const { rows } = await db(
       `SELECT ar.*, st.end_time AS shift_end
        FROM attendance_records ar
@@ -859,7 +872,11 @@ app.post('/api/attendance/checkout', auth(['employee','branch_admin']), async (r
       const over=nowMins2>endMins?nowMins2-endMins:0;
       if(over>240){checkoutTime=String(rec.shift_end).slice(0,5);capped=true;}
     }
-    const workedMins=Math.max(0,toMins(checkoutTime)-toMins(String(rec.check_in_time||"").slice(0,5)));
+    // close an open break, then subtract total break time
+    await db(`UPDATE attendance_breaks SET end_time=$2 WHERE record_id=$1 AND end_time IS NULL`, [rec.id, time]).catch(()=>{});
+    const { rows: brk } = await db(`SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM (end_time-start_time))/60)),0)::int AS m FROM attendance_breaks WHERE record_id=$1`, [rec.id]).catch(()=>({rows:[{m:0}]}));
+    const breakMins = Number(brk[0]?.m||0);
+    const workedMins=Math.max(0,toMins(checkoutTime)-toMins(String(rec.check_in_time||"").slice(0,5))-breakMins);
     // Detect early checkout
     let isEarly=false, earlyMins=0;
     if(rec.shift_end) {
@@ -871,11 +888,11 @@ app.post('/api/attendance/checkout', auth(['employee','branch_admin']), async (r
       `UPDATE attendance_records SET check_out_time=$1,worked_mins=$2,
        checkout_type='manual', is_auto_checkout=false,
        is_early_checkout=$3, early_mins=$4,
-       checkout_geo_lat=$7, checkout_geo_lng=$8, checkout_geo_verified=$9,
+       checkout_geo_lat=$7, checkout_geo_lng=$8, checkout_geo_verified=$9, break_mins=$10,
        notes=CASE WHEN $5 THEN 'Auto-capped: checked out 4h+ after shift end' ELSE notes END
        WHERE id=$6`,
       [checkoutTime,workedMins,isEarly,earlyMins,capped,rec.id,
-       geo_lat||null, geo_lng||null, !!geo_verified]
+       geo_lat||null, geo_lng||null, !!geo_verified, breakMins]
     );
     res.json({ok:true,worked_mins:workedMins,slot:rec.slot||1,capped,is_early:isEarly,early_mins:earlyMins,
       message:capped?`Checkout capped at shift end (${checkoutTime})`:isEarly?`Early checkout — ${earlyMins} mins before shift end`:null});
@@ -1176,8 +1193,8 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     // Salary adjustments (bonus/deduction/correction)
     const { rows: adjRows } = await db(`
       SELECT
-        COALESCE(SUM(CASE WHEN type='bonus' THEN amount ELSE 0 END),0) AS total_bonus,
-        COALESCE(SUM(CASE WHEN type!='bonus' THEN amount ELSE 0 END),0) AS total_deductions
+        COALESCE(SUM(CASE WHEN type IN ('bonus','overtime') THEN amount ELSE 0 END),0) AS total_bonus,
+        COALESCE(SUM(CASE WHEN type NOT IN ('bonus','overtime') THEN amount ELSE 0 END),0) AS total_deductions
       FROM salary_adjustments
       WHERE employee_id=$1 AND year=$2 AND month=$3
     `, [req.user.id, y, m]).catch(()=>({rows:[{total_bonus:0,total_deductions:0}]}));
@@ -1196,6 +1213,7 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
       earlyCheckouts, advanceDeduction, adjBonus, adjDeduction,
       totalDeductions, netEarned,
       category: cat?.name || null,
+      adjustments: (await db(`SELECT sa.id, sa.type, sa.amount, sa.reason, sa.created_at, cb.name AS created_by_name FROM salary_adjustments sa LEFT JOIN users cb ON cb.id=sa.created_by WHERE sa.employee_id=$1 AND sa.year=$2 AND sa.month=$3 ORDER BY sa.created_at DESC`, [req.user.id, y, m]).catch(()=>({rows:[]}))).rows,
     });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -1273,7 +1291,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
         [emp.id, y, m, parseInt(s?.salary_process_day||10)]).catch(()=>({rows:[{adv:0}]}));
       const advDeduction = Number(empAdvRows[0]?.adv || 0);
       // Include salary adjustments
-      const { rows: empAdjRows } = await db(`SELECT COALESCE(SUM(CASE WHEN type='bonus' THEN amount ELSE 0 END),0) AS bonus, COALESCE(SUM(CASE WHEN type!='bonus' THEN amount ELSE 0 END),0) AS deductions FROM salary_adjustments WHERE employee_id=$1 AND year=$2 AND month=$3`, [emp.id, y, m]).catch(()=>({rows:[{bonus:0,deductions:0}]}));
+      const { rows: empAdjRows } = await db(`SELECT COALESCE(SUM(CASE WHEN type IN ('bonus','overtime') THEN amount ELSE 0 END),0) AS bonus, COALESCE(SUM(CASE WHEN type NOT IN ('bonus','overtime') THEN amount ELSE 0 END),0) AS deductions FROM salary_adjustments WHERE employee_id=$1 AND year=$2 AND month=$3`, [emp.id, y, m]).catch(()=>({rows:[{bonus:0,deductions:0}]}));
       const adjBonus = Number(empAdjRows[0]?.bonus || 0);
       const adjDeduction = Number(empAdjRows[0]?.deductions || 0);
       const totalDeductions = lateDeductions + leaveDeductions + noShowDeductions + advDeduction + adjDeduction;
@@ -2104,8 +2122,8 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
     const leaveDeduct=0; // Leave days already reduce paidDays in earnedGross
     const earlyDeduct=earlyOuts.length*(st.early_checkout_flat_penalty||50)+Math.round((earlyMins/60)*hourlyRate);
     const advDeduct=Number(advR.rows[0]?.adv||0);
-    const adjBonus=adjRows.filter(a=>a.type==='bonus').reduce((s,a)=>s+Number(a.amount),0);
-    const adjDeduct=adjRows.filter(a=>a.type!=='bonus').reduce((s,a)=>s+Number(a.amount),0);
+    const adjBonus=adjRows.filter(a=>['bonus','overtime'].includes(a.type)).reduce((s,a)=>s+Number(a.amount),0);
+    const adjDeduct=adjRows.filter(a=>!['bonus','overtime'].includes(a.type)).reduce((s,a)=>s+Number(a.amount),0);
     const totalDeduct=lateDeduct+halfDeduct+leaveDeduct+earlyDeduct+advDeduct+adjDeduct;
     const netEarned=Math.max(0,earnedGross-totalDeduct)+adjBonus;
     const r=n=>Math.round(n*100)/100;
@@ -2128,6 +2146,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
 
 
 // ── SALARY ADJUSTMENTS ────────────────────────────────────────
+const ADJ_TYPES = ['bonus','overtime','deduction','penalty','performance','mistake','correction'];
 app.get('/api/salary-adjustments', auth(['super_admin','org_admin','branch_admin']), async (req,res) => {
   try {
     const oid=req.query.org_id||orgId(req);
@@ -2135,26 +2154,43 @@ app.get('/api/salary-adjustments', auth(['super_admin','org_admin','branch_admin
     const params=[oid]; let sql=`SELECT sa.*,u.name AS employee_name,cb.name AS created_by_name
       FROM salary_adjustments sa JOIN users u ON u.id=sa.employee_id
       LEFT JOIN users cb ON cb.id=sa.created_by WHERE sa.org_id=$1`;
+    if(req.user.role==='branch_admin'){params.push(req.user.branch_id);sql+=` AND u.branch_id=$${params.length}`;}
     if(employee_id){params.push(employee_id);sql+=` AND sa.employee_id=$${params.length}`;}
     if(year){params.push(parseInt(year));sql+=` AND sa.year=$${params.length}`;}
     if(month){params.push(parseInt(month));sql+=` AND sa.month=$${params.length}`;}
-    sql+=' ORDER BY sa.created_at DESC LIMIT 100';
+    sql+=' ORDER BY sa.created_at DESC LIMIT 200';
     const{rows}=await db(sql,params);res.json(rows);
   }catch(e){res.status(500).json({error:e.message});}
 });
-app.post('/api/salary-adjustments', auth(['super_admin','org_admin']), async (req,res) => {
+app.post('/api/salary-adjustments', auth(['super_admin','org_admin','branch_admin']), async (req,res) => {
   try {
     const oid=orgId(req);
     const{employee_id,amount,type,reason,year,month}=req.body;
     if(!reason?.trim()) return res.status(400).json({error:'Reason required'});
+    if(!(Number(amount)>0)) return res.status(400).json({error:'Enter an amount greater than 0'});
+    const t=type||'deduction';
+    if(!ADJ_TYPES.includes(t)) return res.status(400).json({error:'Invalid type'});
+    const{rows:emp}=await db('SELECT id,branch_id,org_id FROM users WHERE id=$1',[employee_id]);
+    if(!emp[0]||emp[0].org_id!==oid&&req.user.role!=='super_admin') return res.status(404).json({error:'Employee not found'});
+    if(req.user.role==='branch_admin'&&(emp[0].branch_id!==req.user.branch_id||emp[0].id===req.user.id))
+      return res.status(403).json({error:'You can only record for staff in your branch'});
+    const n=nowIST().date;
     const{rows}=await db(`INSERT INTO salary_adjustments (org_id,employee_id,amount,type,reason,year,month,created_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [oid,employee_id,Number(amount),type||'deduction',reason,parseInt(year),parseInt(month),req.user.id]);
+      [emp[0].org_id,employee_id,Number(amount),t,reason,parseInt(year||n.slice(0,4)),parseInt(month||n.slice(5,7)),req.user.id]);
+    await createNotification(employee_id,emp[0].org_id,
+      ['bonus','overtime'].includes(t)?'Pay added':'Deduction recorded',
+      `${t.charAt(0).toUpperCase()+t.slice(1)} ₹${Number(amount)} — ${reason}`,'salary_adjustment',rows[0].id);
     res.json(rows[0]);
   }catch(e){res.status(500).json({error:e.message});}
 });
-app.delete('/api/salary-adjustments/:id', auth(['super_admin','org_admin']), async (req,res) => {
-  try{await db('DELETE FROM salary_adjustments WHERE id=$1',[req.params.id]);res.json({ok:true});}
+app.delete('/api/salary-adjustments/:id', auth(['super_admin','org_admin','branch_admin']), async (req,res) => {
+  try{
+    if(req.user.role==='branch_admin'){
+      const{rows}=await db('SELECT created_by FROM salary_adjustments WHERE id=$1',[req.params.id]);
+      if(!rows[0]||rows[0].created_by!==req.user.id) return res.status(403).json({error:'You can only remove entries you recorded'});
+    }
+    await db('DELETE FROM salary_adjustments WHERE id=$1',[req.params.id]);res.json({ok:true});}
   catch(e){res.status(500).json({error:e.message});}
 });
 
@@ -2165,8 +2201,167 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(DIST, 'index.html'));
 });
 
+// ============================================================
+// BREAKS, MISSED CHECK-OUT, PENALTIES (added)
+// ============================================================
+const MGR_ROLES = ['super_admin', 'org_admin', 'branch_admin'];
+
+// Break start / end on the current open shift
+app.post('/api/attendance/break', auth(['employee','branch_admin']), async (req, res) => {
+  try {
+    const { date, time } = nowIST();
+    const { action } = req.body || {};
+    const { rows } = await db(
+      `SELECT id FROM attendance_records WHERE employee_id=$1 AND date::text=$2
+       AND check_in_time IS NOT NULL AND check_out_time IS NULL ORDER BY COALESCE(slot,1) DESC LIMIT 1`, [req.user.id, date]);
+    if (!rows[0]) return res.status(400).json({ error: 'Check in first' });
+    const rid = rows[0].id;
+    const { rows: open } = await db('SELECT id FROM attendance_breaks WHERE record_id=$1 AND end_time IS NULL', [rid]);
+    if (action === 'start') {
+      if (open[0]) return res.status(400).json({ error: 'Break already running' });
+      await db('INSERT INTO attendance_breaks (org_id, record_id, employee_id, date, start_time) VALUES ($1,$2,$3,$4,$5)', [req.user.org_id, rid, req.user.id, date, time]);
+      return res.json({ ok: true, onBreak: true, since: time });
+    }
+    if (!open[0]) return res.status(400).json({ error: 'No break running' });
+    await db('UPDATE attendance_breaks SET end_time=$2 WHERE id=$1', [open[0].id, time]);
+    const { rows: t } = await db(`SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM (end_time-start_time))/60)),0)::int AS m FROM attendance_breaks WHERE record_id=$1 AND end_time IS NOT NULL`, [rid]);
+    await db('UPDATE attendance_records SET break_mins=$2 WHERE id=$1', [rid, t[0].m]);
+    res.json({ ok: true, onBreak: false, breakMins: t[0].m });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Employee: what is blocking me?
+app.get('/api/attendance/pending-checkout', auth(['employee','branch_admin']), async (req, res) => {
+  try {
+    const { date } = nowIST();
+    const { rows } = await db(
+      `SELECT ar.id, ar.date::text AS date, ar.check_in_time::text AS check_in_time, st.end_time::text AS shift_end
+       FROM attendance_records ar LEFT JOIN shift_templates st ON st.id=ar.shift_id
+       WHERE ar.employee_id=$1 AND ar.date::text < $2 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL
+       ORDER BY ar.date LIMIT 1`, [req.user.id, date]);
+    const { rows: fu } = await db('SELECT is_field FROM users WHERE id=$1', [req.user.id]);
+    const isField = !!fu[0]?.is_field;
+    if (!rows[0]) return res.json({ record: null, is_field: isField });
+    const { rows: rq } = await db('SELECT * FROM checkout_requests WHERE record_id=$1 ORDER BY created_at DESC LIMIT 1', [rows[0].id]);
+    const { rows: s } = await db('SELECT missed_checkout_penalty FROM org_settings WHERE org_id=$1', [req.user.org_id]);
+    res.json({ record: rows[0], is_field: isField, request: rq[0] || null, penalty: Number(s[0]?.missed_checkout_penalty ?? 50) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Employee: ask the manager to close a forgotten check-out
+app.post('/api/attendance/missed-checkout', auth(['employee','branch_admin']), async (req, res) => {
+  try {
+    const { record_id, time, reason } = req.body || {};
+    const { rows } = await db(
+      `SELECT * FROM attendance_records WHERE id=$1 AND employee_id=$2 AND check_in_time IS NOT NULL AND check_out_time IS NULL`, [record_id, req.user.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Open record not found' });
+    if (!/^\d{2}:\d{2}/.test(time || '')) return res.status(400).json({ error: 'Enter the time you left' });
+    await db(`UPDATE checkout_requests SET status='superseded' WHERE record_id=$1 AND status='pending'`, [record_id]);
+    const { rows: r } = await db(
+      `INSERT INTO checkout_requests (org_id, record_id, employee_id, requested_time, reason) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [req.user.org_id, record_id, req.user.id, String(time).slice(0,5), reason || null]);
+    const { rows: mgr } = await db(
+      `SELECT id FROM users WHERE is_active=true AND org_id=$1 AND id<>$2 AND (role='org_admin' OR (role='branch_admin' AND branch_id=$3))`,
+      [req.user.org_id, req.user.id, req.user.branch_id]);
+    for (const m of mgr) await createNotification(m.id, req.user.org_id, 'Check-out approval needed',
+      `${req.user.name} forgot to check out on ${String(rows[0].date).slice(0,10)} — approve the check-out`, 'approval_request', r[0].id);
+    res.json(r[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/checkout-requests', auth(MGR_ROLES), async (req, res) => {
+  try {
+    const oid = orgId(req);
+    const params = [oid, req.query.status || 'pending'];
+    let sql = `SELECT cr.*, u.name AS employee_name, u.designation, ar.date::text AS date,
+        ar.check_in_time::text AS check_in_time, st.end_time::text AS shift_end
+      FROM checkout_requests cr JOIN users u ON u.id=cr.employee_id
+      JOIN attendance_records ar ON ar.id=cr.record_id LEFT JOIN shift_templates st ON st.id=ar.shift_id
+      WHERE cr.org_id=$1 AND cr.status=$2`;
+    if (req.user.role === 'branch_admin') { params.push(req.user.branch_id); sql += ` AND u.branch_id=$${params.length}`; }
+    const { rows } = await db(sql + ' ORDER BY cr.created_at DESC LIMIT 200', params);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/checkout-requests/:id', auth(MGR_ROLES), async (req, res) => {
+  try {
+    const { action, time, waive_penalty } = req.body || {};
+    const { rows } = await db(
+      `SELECT cr.*, u.branch_id, ar.date::text AS rdate, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm
+       FROM checkout_requests cr JOIN users u ON u.id=cr.employee_id JOIN attendance_records ar ON ar.id=cr.record_id
+       WHERE cr.id=$1 AND cr.status='pending'`, [req.params.id]);
+    const cr = rows[0];
+    if (!cr) return res.status(404).json({ error: 'Request not found or already handled' });
+    if (req.user.role === 'branch_admin' && (cr.branch_id !== req.user.branch_id || cr.employee_id === req.user.id))
+      return res.status(403).json({ error: 'Not allowed' });
+    if (action === 'reject') {
+      await db(`UPDATE checkout_requests SET status='rejected', decided_by=$2, decided_at=now() WHERE id=$1`, [cr.id, req.user.id]);
+      await createNotification(cr.employee_id, cr.org_id, 'Check-out request rejected', 'Your manager rejected the check-out time. Submit a new request.', 'checkout_rejected', cr.id);
+      return res.json({ ok: true });
+    }
+    const out = String(time || cr.requested_time).slice(0, 5);
+    const diff = toMins(out) - toMins(String(cr.cin).slice(0, 5));
+    const worked = Math.max(0, (diff < 0 ? diff + 1440 : diff) - Number(cr.bm));
+    await db(`UPDATE attendance_records SET check_out_time=$2, worked_mins=$3, checkout_type='manager_approved',
+              is_auto_checkout=false, missed_checkout=true, notes=COALESCE(notes||' · ','')||'Missed check-out approved by manager' WHERE id=$1`,
+      [cr.record_id, out, worked]);
+    await db(`UPDATE checkout_requests SET status='approved', decided_by=$2, decided_at=now(), approved_time=$3 WHERE id=$1`, [cr.id, req.user.id, out]);
+    let penalty = 0;
+    if (!waive_penalty) {
+      const { rows: st } = await db('SELECT missed_checkout_penalty FROM org_settings WHERE org_id=$1', [cr.org_id]);
+      penalty = Number(st[0]?.missed_checkout_penalty ?? 50);
+      if (penalty > 0) await db(`INSERT INTO salary_adjustments (org_id,employee_id,amount,type,reason,year,month,created_by) VALUES ($1,$2,$3,'penalty',$4,$5,$6,$7)`,
+        [cr.org_id, cr.employee_id, penalty, `Missed check-out on ${cr.rdate}`, parseInt(cr.rdate.slice(0,4)), parseInt(cr.rdate.slice(5,7)), req.user.id]);
+    }
+    await createNotification(cr.employee_id, cr.org_id, 'Check-out approved',
+      penalty ? `Check-out set to ${out}. ₹${penalty} penalty applied.` : `Check-out set to ${out}.`, 'checkout_approved', cr.id);
+    res.json({ ok: true, penalty });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── schema bootstrap (idempotent) ────────────────────────────
+async function ensureSchema() {
+  try {
+    const t = await db(`SELECT data_type FROM information_schema.columns WHERE table_name='attendance_records' AND column_name='id'`);
+    const idT = t.rows[0]?.data_type === 'uuid' ? 'uuid' : (t.rows[0]?.data_type || 'uuid');
+    const u = await db(`SELECT data_type FROM information_schema.columns WHERE table_name='users' AND column_name='id'`);
+    const uT = u.rows[0]?.data_type || 'uuid';
+    const pk = idT === 'uuid' ? 'uuid PRIMARY KEY DEFAULT gen_random_uuid()' : 'SERIAL PRIMARY KEY';
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_field boolean DEFAULT false`);
+    await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS missed_checkout_penalty numeric DEFAULT 50`);
+    await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
+    await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS break_mins integer DEFAULT 0`);
+    await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS reminder_sent boolean DEFAULT false`);
+    await db(`CREATE TABLE IF NOT EXISTS attendance_breaks (id ${pk}, org_id ${uT}, record_id ${idT}, employee_id ${uT}, date date, start_time time, end_time time)`);
+    await db(`CREATE TABLE IF NOT EXISTS checkout_requests (id ${pk}, org_id ${uT}, record_id ${idT}, employee_id ${uT}, requested_time text, approved_time text,
+      reason text, status text DEFAULT 'pending', decided_by ${uT}, decided_at timestamptz, created_at timestamptz DEFAULT now())`);
+    console.log('Schema OK');
+  } catch (e) { console.error('ensureSchema failed:', e.message); }
+}
+
+// ── in-process reminders: 15 min before shift end, once per shift ──
+async function runReminders() {
+  try {
+    const { date, time } = nowIST();
+    const { rows } = await db(
+      `SELECT ar.id, ar.employee_id, ar.org_id, st.end_time::text AS shift_end
+       FROM attendance_records ar JOIN shift_templates st ON st.id=ar.shift_id
+       WHERE ar.date::text=$1 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL AND COALESCE(ar.reminder_sent,false)=false`, [date]);
+    for (const r of rows) {
+      const left = toMins(String(r.shift_end).slice(0,5)) - toMins(time);
+      if (left <= 15 && left >= -60) {
+        await db('UPDATE attendance_records SET reminder_sent=true WHERE id=$1', [r.id]);
+        await createNotification(r.employee_id, r.org_id, 'Check-out reminder',
+          left > 0 ? `Your shift ends in ${left} min — remember to check out. A missed check-out costs a penalty.` : 'Your shift has ended — please check out now.', 'checkout_reminder', r.id);
+      }
+    }
+  } catch (e) { console.error('reminders:', e.message); }
+}
+
 // ── START ──────────────────────────────────────────────────────
 const PORT = process.env.PORT || 8080;
+ensureSchema().then(() => { setInterval(runReminders, 5 * 60 * 1000); });
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`SmartAi Attendance running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV}`);

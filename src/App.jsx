@@ -5,7 +5,7 @@ import React, { Fragment, useState, useEffect, useRef, useCallback } from "react
 
 // ── ICONS (Lucide-style SVG, inlined) ─────────────────────────────────────
 const ICONS = {"house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" />","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" />","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 6v6l4 2\" />","calendar-days":"<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M8 13h.01\" /> <path d=\"M12 13h.01\" /> <path d=\"M16 13h.01\" /> <path d=\"M8 17h.01\" /> <path d=\"M12 17h.01\" /> <path d=\"M16 17h.01\" />","calendar-range":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M16 2v3\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" /> <path d=\"M17 13h-6\" /> <path d=\"M13 17H7\" /> <path d=\"M7 13h.01\" /> <path d=\"M17 17h.01\" />","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\" /> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\" />","chart-column":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"M18 17V9\" /> <path d=\"M13 17V5\" /> <path d=\"M8 17v-3\" />","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m16 9-5.5 5.5L8 12\" />","circle-x":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m15 9-6 6\" /> <path d=\"m9 9 6 6\" />","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" />","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> <path d=\"m15 5 4 4\" />","refresh-cw":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" /> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /> <path d=\"M8 16H3v5\" />","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" />","trash-2":"<path d=\"M10 11v6\" /> <path d=\"M14 11v6\" /> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /> <path d=\"M3 6h18\" /> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" /> <line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" /> <circle cx=\"12\" cy=\"14\" r=\"8\" />","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />","hourglass":"<path d=\"M5 22h14\" /> <path d=\"M5 2h14\" /> <path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\" /> <path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\" />","smartphone":"<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\" /> <path d=\"M12 18h.01\" />","building-2":"<path d=\"M10 12h4\" /> <path d=\"M10 8h4\" /> <path d=\"M14 21v-3a2 2 0 0 0-4 0v3\" /> <path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\" /> <path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\" />","message-square":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\" />","zap":"<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\" /> <path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\" /> <path d=\"M21 12h1\" /> <path d=\"M18.5 4.5 18 5\" /> <path d=\"M2 12h1\" /> <path d=\"M12 2v1\" /> <path d=\"m4.929 4.929.707.707\" /> <path d=\"M12 12v6\" />","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />","lock-open":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 9.9-1\" />","camera":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />","landmark":"<path d=\"M10 18v-7\" /> <path d=\"M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z\" /> <path d=\"M14 18v-7\" /> <path d=\"M18 18v-7\" /> <path d=\"M3 22h18\" /> <path d=\"M6 18v-7\" />","key-round":"<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\" /> <circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />","notebook-pen":"<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" /> <path d=\"M2 6h4\" /> <path d=\"M2 10h4\" /> <path d=\"M2 14h4\" /> <path d=\"M2 18h4\" /> <path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />","log-in":"<path d=\"m10 17 5-5-5-5\" /> <path d=\"M15 12H3\" /> <path d=\"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4\" />","log-out":"<path d=\"m16 17 5-5-5-5\" /> <path d=\"M21 12H9\" /> <path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\" />","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />","hand":"<path d=\"M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2\" /> <path d=\"M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2\" /> <path d=\"M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8\" /> <path d=\"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15\" />","laptop":"<path d=\"M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z\" /> <path d=\"M20.054 15.987H3.946\" />","bot":"<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","plus":"<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />","search":"<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />","printer":"<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /> <path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\" /> <rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\" /> <path d=\"M9 18h6\" /> <path d=\"M10 22h4\" />","leaf":"<path d=\"M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20\" /> <path d=\"M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13\" />","check":"<path d=\"M20 6 9 17l-5-5\" />","x":"<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />","alarm-clock":"<circle cx=\"12\" cy=\"13\" r=\"8\" /> <path d=\"M12 9v4l2 2\" /> <path d=\"M5 3 2 6\" /> <path d=\"m22 6-3-3\" /> <path d=\"M6.38 18.7 4 21\" /> <path d=\"M17.64 18.67 20 21\" />","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\" /> <rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\" />","tag":"<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\" /> <circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\" /> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\" /> <path d=\"M6 14h2\" />","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\" />","download":"<path d=\"M12 15V3\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /> <path d=\"m7 10 5 5 5-5\" />","chevron-down":"<path d=\"m6 9 6 6 6-6\" />","chevron-right":"<path d=\"m9 18 6-6-6-6\" />","chevron-left":"<path d=\"m15 18-6-6 6-6\" />","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\" /> <path d=\"M12 2v2\" /> <path d=\"M12 20v2\" /> <path d=\"m4.93 4.93 1.41 1.41\" /> <path d=\"m17.66 17.66 1.41 1.41\" /> <path d=\"M2 12h2\" /> <path d=\"M20 12h2\" /> <path d=\"m6.34 17.66-1.41 1.41\" /> <path d=\"m19.07 4.93-1.41 1.41\" />","moon":"<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />","sparkles":"<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" />","trending-up":"<path d=\"M16 7h6v6\" /> <path d=\"m22 7-8.5 8.5-5-5L2 17\" />","shield-check":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\" /> <path d=\"m9 12 2 2 4-4\" />","fingerprint":"<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\" /> <path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\" /> <path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\" /> <path d=\"M2 12a10 10 0 0 1 18-6\" /> <path d=\"M2 16h.01\" /> <path d=\"M21.8 16c.2-2 .131-5.354 0-6\" /> <path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\" /> <path d=\"M8.65 22c.21-.66.45-1.32.57-2\" /> <path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\" />","layers":"<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" /> <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" /> <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />","list-checks":"<path d=\"M13 5h8\" /> <path d=\"M13 12h8\" /> <path d=\"M13 19h8\" /> <path d=\"m3 17 2 2 4-4\" /> <path d=\"m3 7 2 2 4-4\" />","scan-line":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 12h10\" />","banknote":"<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\" /> <circle cx=\"12\" cy=\"12\" r=\"2\" /> <path d=\"M6 12h.01M18 12h.01\" />","file-text":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />","arrow-left":"<path d=\"m12 19-7-7 7-7\" /> <path d=\"M19 12H5\" />","menu":"<path d=\"M4 5h16\" /> <path d=\"M4 12h16\" /> <path d=\"M4 19h16\" />","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" />","qr-code":"<rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\" /> <rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" /> <path d=\"M21 16h-3a2 2 0 0 0-2 2v3\" /> <path d=\"M21 21v.01\" /> <path d=\"M12 7v3a2 2 0 0 1-2 2H7\" /> <path d=\"M3 12h.01\" /> <path d=\"M12 3h.01\" /> <path d=\"M12 16v.01\" /> <path d=\"M16 12h1\" /> <path d=\"M21 12v.01\" /> <path d=\"M12 21v-1\" />","wifi":"<path d=\"M12 20h.01\" /> <path d=\"M2 8.82a15 15 0 0 1 20 0\" /> <path d=\"M5 12.859a10 10 0 0 1 14 0\" /> <path d=\"M8.5 16.429a5 5 0 0 1 7 0\" />","sliders-horizontal":"<path d=\"M10 5H3\" /> <path d=\"M12 19H3\" /> <path d=\"M14 3v4\" /> <path d=\"M16 17v4\" /> <path d=\"M21 12h-9\" /> <path d=\"M21 19h-5\" /> <path d=\"M21 5h-7\" /> <path d=\"M8 10v4\" /> <path d=\"M8 12H3\" />","id-card":"<path d=\"M13 19a4 4 0 0 0-8 0\" /> <path d=\"M16 10h2\" /> <path d=\"M16 14h2\" /> <circle cx=\"9\" cy=\"12\" r=\"3\" /> <rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\" />","user-round-cog":"<path d=\"m14.305 19.53.923-.382\" /> <path d=\"m15.228 16.852-.923-.383\" /> <path d=\"m16.852 15.228-.383-.923\" /> <path d=\"m16.852 20.772-.383.924\" /> <path d=\"m19.148 15.228.383-.923\" /> <path d=\"m19.53 21.696-.382-.924\" /> <path d=\"M2 21a8 8 0 0 1 10.434-7.62\" /> <path d=\"m20.772 16.852.924-.383\" /> <path d=\"m20.772 19.148.924.383\" /> <circle cx=\"10\" cy=\"8\" r=\"5\" /> <circle cx=\"18\" cy=\"18\" r=\"3\" />","calendar-check":"<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"m9 15 2 2 4-4\" />","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\" /> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11\" />"};
-const EMO = {"✅": ["circle-check", "#34d399"], "⚠": ["triangle-alert", "#fbbf24"], "❌": ["circle-x", "#fb7185"], "✕": ["x", null], "📅": ["calendar-days", null], "📊": ["chart-column", null], "📍": ["map-pin", null], "✏": ["pencil", null], "🔄": ["refresh-cw", null], "📋": ["clipboard-list", null], "🗑": ["trash-2", null], "💰": ["wallet", null], "👤": ["user", null], "⏱": ["timer", null], "⏹": ["log-out", null], "▶": ["log-in", null], "⏳": ["hourglass", null], "📱": ["smartphone", null], "🏢": ["building-2", null], "👥": ["users", null], "💬": ["message-square", null], "🏠": ["house", null], "⚡": ["zap", "#fbbf24"], "🚨": ["siren", "#fb7185"], "🔒": ["lock", null], "📷": ["camera", null], "🏛": ["landmark", null], "🔑": ["key-round", null], "📝": ["notebook-pen", null], "🟢": ["circle", "#34d399"], "🗓": ["calendar-range", null], "↩": ["log-out", null], "🕐": ["clock", null], "🔔": ["bell", null], "👋": ["hand", "#fbbf24"], "💻": ["laptop", null], "🤖": ["bot", null], "⚙": ["settings", null], "➕": ["plus", null], "🔍": ["search", null], "🖨": ["printer", null], "👁": ["eye", null], "💡": ["lightbulb", "#fbbf24"], "🌿": ["leaf", "#34d399"], "✔": ["check", null], "🔓": ["lock-open", null], "⏰": ["alarm-clock", null], "👔": ["briefcase", null], "🏷": ["tag", null], "🟡": ["circle", "#fbbf24"], "🔴": ["circle", "#fb7185"], "💳": ["credit-card", null]};
+const EMO = {"✅": ["circle-check", "#047857"], "⚠": ["triangle-alert", "#b45309"], "❌": ["circle-x", "#be123c"], "✕": ["x", null], "📅": ["calendar-days", null], "📊": ["chart-column", null], "📍": ["map-pin", null], "✏": ["pencil", null], "🔄": ["refresh-cw", null], "📋": ["clipboard-list", null], "🗑": ["trash-2", null], "💰": ["wallet", null], "👤": ["user", null], "⏱": ["timer", null], "⏹": ["log-out", null], "▶": ["log-in", null], "⏳": ["hourglass", null], "📱": ["smartphone", null], "🏢": ["building-2", null], "👥": ["users", null], "💬": ["message-square", null], "🏠": ["house", null], "⚡": ["zap", "#b45309"], "🚨": ["siren", "#be123c"], "🔒": ["lock", null], "📷": ["camera", null], "🏛": ["landmark", null], "🔑": ["key-round", null], "📝": ["notebook-pen", null], "🟢": ["circle", "#047857"], "🗓": ["calendar-range", null], "↩": ["log-out", null], "🕐": ["clock", null], "🔔": ["bell", null], "👋": ["hand", "#b45309"], "💻": ["laptop", null], "🤖": ["bot", null], "⚙": ["settings", null], "➕": ["plus", null], "🔍": ["search", null], "🖨": ["printer", null], "👁": ["eye", null], "💡": ["lightbulb", "#b45309"], "🌿": ["leaf", "#047857"], "✔": ["check", null], "🔓": ["lock-open", null], "⏰": ["alarm-clock", null], "👔": ["briefcase", null], "🏷": ["tag", null], "🟡": ["circle", "#b45309"], "🔴": ["circle", "#be123c"], "💳": ["credit-card", null]};
 const EMO_RX = new RegExp("(" + Object.keys(EMO).join("|") + ")\\uFE0F?", "g");
 const EMO_ANY = new RegExp("(" + Object.keys(EMO).join("|") + ")");
 const stripEmo = s => s.replace(EMO_RX, "").replace(/^\s+/, "");
@@ -45,64 +45,52 @@ function __h(type, props, ...kids) {
 if (typeof document !== "undefined") {
   const l = document.createElement("link");
   l.rel = "stylesheet";
-  l.href = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800&display=swap";
+  l.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap";
   document.head.appendChild(l);
   const s = document.createElement("style");
   s.textContent = `*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{--glass:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.045));--edge:rgba(255,255,255,.14)}
-html{background:#03100a}
-body{background:transparent;color:#f4fbf7;color-scheme:dark;font-family:'Plus Jakarta Sans',sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
-body::before{content:"";position:fixed;inset:-25%;z-index:-2;background:
- radial-gradient(520px 420px at 12% 8%,rgba(16,185,129,.42),transparent 70%),
- radial-gradient(560px 460px at 92% 4%,rgba(99,102,241,.30),transparent 70%),
- radial-gradient(640px 520px at 70% 96%,rgba(6,182,212,.30),transparent 70%),
- radial-gradient(480px 380px at 6% 88%,rgba(52,211,153,.18),transparent 70%),#03100a;
- animation:aurora 26s ease-in-out infinite alternate;will-change:transform}
-body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:22px 22px}
-@keyframes aurora{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(3%,2%,0) scale(1.08)}100%{transform:translate3d(-3%,-2%,0) scale(1.03)}}
-[style*="--glass"]{border:1px solid var(--edge);box-shadow:0 10px 34px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.12)}
-input,select,textarea{font-family:'Plus Jakarta Sans',sans-serif}
-::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
+:root{--glass:#ffffff;--edge:#e2e8f0}
+html{background:#f4f6f8;color-scheme:light}
+body{background:#f4f6f8;color:#0f172a;font-family:'Inter','Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";font-variant-numeric:tabular-nums;letter-spacing:-.005em}
+[style*="--glass"]{border:1px solid var(--edge);box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.04)}
+input,select,textarea,button{font-family:inherit}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:6px}
 .noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
-button{transition:transform .14s ease,filter .18s ease,background .2s ease,box-shadow .2s ease;font-family:inherit}
-button:active:not(:disabled){transform:scale(.96)}button:hover:not(:disabled){filter:brightness(1.1)}button:disabled{opacity:.55;cursor:not-allowed}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
-input:focus,select:focus,textarea:focus{border-color:#34d399!important;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
-::placeholder{color:#6b8579}
-.pg{animation:pageIn .5s cubic-bezier(.2,.8,.2,1) backwards}
-.pg>div>*{animation:fadeUp .55s cubic-bezier(.2,.8,.2,1) backwards}
-.pg>div>*:nth-child(1){animation-delay:.02s}.pg>div>*:nth-child(2){animation-delay:.07s}.pg>div>*:nth-child(3){animation-delay:.12s}.pg>div>*:nth-child(4){animation-delay:.17s}.pg>div>*:nth-child(5){animation-delay:.22s}.pg>div>*:nth-child(6){animation-delay:.27s}.pg>div>*:nth-child(7){animation-delay:.32s}.pg>div>*:nth-child(8){animation-delay:.37s}.pg>div>*:nth-child(n+9){animation-delay:.42s}
-@keyframes pageIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+button{transition:transform .12s ease,filter .15s ease,background .15s ease,box-shadow .15s ease}
+button:active:not(:disabled){transform:scale(.98)}button:hover:not(:disabled){filter:brightness(.96)}button:disabled{opacity:.6;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #047857;outline-offset:2px}
+input:focus,select:focus,textarea:focus{border-color:#047857!important;box-shadow:0 0 0 3px rgba(4,120,87,.15)}
+::placeholder{color:#64748b}
+.pg{animation:pageIn .35s cubic-bezier(.2,.8,.2,1) backwards}
+.pg>div>*{animation:fadeUp .4s cubic-bezier(.2,.8,.2,1) backwards}
+.pg>div>*:nth-child(1){animation-delay:.01s}.pg>div>*:nth-child(2){animation-delay:.05s}.pg>div>*:nth-child(3){animation-delay:.09s}.pg>div>*:nth-child(4){animation-delay:.13s}.pg>div>*:nth-child(5){animation-delay:.17s}.pg>div>*:nth-child(n+6){animation-delay:.2s}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes slideUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
-@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}100%{box-shadow:0 0 0 16px rgba(52,211,153,0)}}
-@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.0)}50%{box-shadow:0 0 24px 2px rgba(52,211,153,.35)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(4,120,87,.35)}100%{box-shadow:0 0 0 14px rgba(4,120,87,0)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(180,83,9,0)}50%{box-shadow:0 0 0 4px rgba(180,83,9,.18)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}`;
   document.head.appendChild(s);
 }
 
 // ── PALETTE ────────────────────────────────────────────────────────────────
 const C = {
-  // glass surfaces (translucent, sit on the aurora background)
-  g50:"rgba(3,14,9,.45)",g100:"rgba(255,255,255,.08)",g200:"rgba(255,255,255,.12)",g300:"rgba(255,255,255,.18)",
-  card:"var(--glass)",
-  // accents / text greens
-  g900:"#14532d",g800:"#d1fae5",g700:"#4ade80",g600:"#34d399",g500:"#34d399",g400:"#6ee7b7",
-  // solid green fills (buttons, hero cards)
-  h9:"#064e3b",h8:"#047857",h7:"#059669",h6:"#10b981",h5:"#34d399",
-  white:"#fff",gr900:"#f4fbf7",gr700:"#d3e2da",gr500:"#9db3a8",gr300:"#2a3a30",
-  red:"#fb7185",amber:"#fbbf24",blue:"#60a5fa",violet:"#a78bfa",indigo:"#a5b4fc",pink:"#f472b6",
+  g50:"#f8fafc",g100:"#f1f5f9",g200:"#e2e8f0",g300:"#cbd5e1",card:"var(--glass)",
+  g900:"#0f172a",g800:"#0f172a",g700:"#047857",g600:"#047857",g500:"#059669",g400:"#10b981",
+  h9:"#064e3b",h8:"#047857",h7:"#059669",h6:"#0f766e",h5:"#10b981",
+  white:"#fff",gr900:"#0f172a",gr700:"#334155",gr500:"#475569",gr300:"#94a3b8",
+  red:"#be123c",amber:"#b45309",blue:"#1d4ed8",violet:"#6d28d9",indigo:"#4338ca",pink:"#be185d",
 };
 
 const STATUS_CFG = {
-  active:     {label:"Active",     color:"#4ade80",bg:"rgba(34,197,94,.14)"},
-  on_notice:  {label:"On Notice",  color:"#fbbf24",bg:"rgba(245,158,11,.14)"},
-  relieved:   {label:"Relieved",   color:"#9ca3af",bg:"rgba(255,255,255,.08)"},
-  terminated: {label:"Terminated", color:"#f87171",bg:"rgba(239,68,68,.14)"},
-  absconded:  {label:"Absconded",  color:"#a78bfa",bg:"rgba(139,92,246,.16)"},
-  suspended:  {label:"Suspended",  color:"#fb923c",bg:"rgba(234,88,12,.16)"},
+  active:     {label:"Active",     color:"#15803d",bg:"rgba(34,197,94,.14)"},
+  on_notice:  {label:"On Notice",  color:"#b45309",bg:"rgba(245,158,11,.14)"},
+  relieved:   {label:"Relieved",   color:"#64748b",bg:"#f1f5f9"},
+  terminated: {label:"Terminated", color:"#b91c1c",bg:"rgba(239,68,68,.14)"},
+  absconded:  {label:"Absconded",  color:"#6d28d9",bg:"rgba(139,92,246,.16)"},
+  suspended:  {label:"Suspended",  color:"#c2410c",bg:"rgba(234,88,12,.16)"},
 };
 
 const ROLE_CFG = {
@@ -292,36 +280,30 @@ function Empty({icon,msg}) {
 
 // ── GLASS UI KIT ──────────────────────────────────────────────────────────
 const TONES = {
-  emerald:["#34d399","rgba(16,185,129,.26)","rgba(16,185,129,.05)"],
-  amber:  ["#fbbf24","rgba(245,158,11,.26)","rgba(245,158,11,.05)"],
-  rose:   ["#fb7185","rgba(244,63,94,.26)","rgba(244,63,94,.05)"],
-  violet: ["#a78bfa","rgba(139,92,246,.28)","rgba(139,92,246,.05)"],
-  sky:    ["#38bdf8","rgba(14,165,233,.26)","rgba(14,165,233,.05)"],
-  teal:   ["#2dd4bf","rgba(20,184,166,.26)","rgba(20,184,166,.05)"],
+  emerald:["#047857"], amber:["#b45309"], rose:["#be123c"], violet:["#6d28d9"], sky:["#0369a1"], teal:["#0f766e"],
 };
 function Tile({label, value, sub, tone="emerald", icon, onClick}) {
-  const [c,a,b] = TONES[tone]||TONES.emerald;
+  const c = (TONES[tone]||TONES.emerald)[0];
   return(
-    <div onClick={onClick} style={{position:"relative",overflow:"hidden",background:`linear-gradient(150deg,${a},${b})`,border:`1px solid ${c}40`,borderRadius:20,padding:"14px 14px 12px",boxShadow:"0 10px 30px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.10)",cursor:onClick?"pointer":"default"}}>
-      <div style={{position:"absolute",right:-22,top:-22,width:92,height:92,borderRadius:"50%",background:`radial-gradient(circle,${c}55,transparent 70%)`}}/>
-      {icon&&<div style={{width:34,height:34,borderRadius:11,background:`${c}22`,border:`1px solid ${c}55`,display:"flex",alignItems:"center",justifyContent:"center",color:c,marginBottom:10,fontSize:17,boxShadow:`0 0 18px ${c}33`}}><Ic n={icon}/></div>}
-      <p style={{color:"#a9c2b5",fontSize:11,fontWeight:700,letterSpacing:.5,textTransform:"uppercase"}}>{label}</p>
-      <p style={{color:"#f4fbf7",fontSize:26,fontWeight:900,margin:"2px 0 0",fontFamily:"'Syne',sans-serif",lineHeight:1.1}}>{value}</p>
-      {sub&&<p style={{color:c,fontSize:11,fontWeight:600,marginTop:3}}>{sub}</p>}
+    <div onClick={onClick} style={{background:`linear-gradient(150deg,${c}12,#ffffff 70%)`,border:`1px solid ${c}30`,borderRadius:16,padding:"14px 16px",boxShadow:"0 1px 2px rgba(15,23,42,.05)",cursor:onClick?"pointer":"default"}}>
+      {icon&&<div style={{width:36,height:36,borderRadius:10,background:`${c}18`,color:c,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:10,fontSize:18}}><Ic n={icon}/></div>}
+      <p style={{color:"#475569",fontSize:12.5,fontWeight:600,letterSpacing:.3,textTransform:"uppercase"}}>{label}</p>
+      <p style={{color:"#0f172a",fontSize:28,fontWeight:700,margin:"2px 0 0",lineHeight:1.15,letterSpacing:"-.5px"}}>{value}</p>
+      {sub&&<p style={{color:c,fontSize:13,fontWeight:600,marginTop:3}}>{sub}</p>}
     </div>
   );
 }
 function Avatar({name, size=40}) {
   const ini=(name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
   const hue=[152,172,190,262,32,340,210][(name||"").length%7];
-  return <div style={{width:size,height:size,minWidth:size,borderRadius:size*0.34,background:`linear-gradient(135deg,hsl(${hue} 72% 42%),hsl(${(hue+34)%360} 78% 52%))`,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:800,fontSize:size*0.38,boxShadow:`0 6px 16px hsl(${hue} 72% 30% / .5), inset 0 1px 0 rgba(255,255,255,.3)`}}>{ini}</div>;
+  return <div style={{width:size,height:size,minWidth:size,borderRadius:size*0.34,background:`linear-gradient(135deg,hsl(${hue} 72% 42%),hsl(${(hue+34)%360} 78% 52%))`,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:700,fontSize:size*0.38,boxShadow:`0 6px 16px hsl(${hue} 72% 30% / .5), inset 0 1px 0 rgba(255,255,255,.3)`}}>{ini}</div>;
 }
 function GroupTabs({items, page, setPage}) {
   if(!items||items.length<2) return null;
   return(
     <div className="noscroll" style={{display:"flex",gap:8,padding:"10px 16px 4px",overflowX:"auto"}}>
       {items.map(it=>{const on=page===it.k; return(
-        <button key={it.k} onClick={()=>setPage(it.k)} style={{display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap",padding:"8px 14px",minHeight:38,borderRadius:999,border:`1px solid ${on?"rgba(94,234,212,.6)":"rgba(255,255,255,.12)"}`,background:on?"linear-gradient(135deg,#34d399,#22d3ee)":"rgba(255,255,255,.06)",color:on?"#03130d":"#cfe3d8",fontWeight:700,fontSize:12.5,cursor:"pointer",boxShadow:on?"0 6px 18px rgba(34,211,238,.28)":"none"}}>
+        <button key={it.k} onClick={()=>setPage(it.k)} style={{display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap",padding:"8px 14px",minHeight:38,borderRadius:999,border:`1px solid ${on?"rgba(94,234,212,.6)":"#e2e8f0"}`,background:on?"linear-gradient(135deg,#047857,#0e7490)":"#f1f5f9",color:on?"#ffffff":"#334155",fontWeight:700,fontSize:12.5,cursor:"pointer",boxShadow:on?"0 6px 18px rgba(34,211,238,.28)":"none"}}>
           <Ic n={it.ic} size={15}/>{it.l}
         </button>);})}
     </div>
@@ -329,9 +311,9 @@ function GroupTabs({items, page, setPage}) {
 }
 function GlassBottomNav({groups, activeGroup, onPick}) {
   return(
-    <div style={{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:12,width:"calc(100% - 24px)",maxWidth:456,zIndex:20,display:"flex",padding:6,gap:4,borderRadius:28,background:"rgba(8,22,16,.66)",backdropFilter:"blur(26px) saturate(180%)",WebkitBackdropFilter:"blur(26px) saturate(180%)",border:"1px solid rgba(255,255,255,.16)",boxShadow:"0 16px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12)"}}>
+    <div style={{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:12,width:"calc(100% - 24px)",maxWidth:456,zIndex:20,display:"flex",padding:6,gap:4,borderRadius:28,background:"#000",backdropFilter:"blur(26px) saturate(180%)",WebkitBackdropFilter:"blur(26px) saturate(180%)",border:"1px solid rgba(255,255,255,.16)",boxShadow:"0 16px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12)"}}>
       {groups.map(g=>{const on=g.id===activeGroup; return(
-        <button key={g.id} onClick={()=>onPick(g)} aria-label={g.label} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"9px 2px 8px",minHeight:52,border:"none",borderRadius:22,cursor:"pointer",background:on?"linear-gradient(135deg,#34d399,#22d3ee)":"transparent",color:on?"#03130d":"#a9c2b5",fontWeight:on?800:600,fontSize:10.5,boxShadow:on?"0 8px 20px rgba(34,211,238,.3)":"none"}}>
+        <button key={g.id} onClick={()=>onPick(g)} aria-label={g.label} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"9px 2px 8px",minHeight:52,border:"none",borderRadius:22,cursor:"pointer",background:on?"#059669":"transparent",color:on?"#ffffff":"#d1d5db",fontWeight:on?800:600,fontSize:11.5,boxShadow:on?"0 8px 20px rgba(5,150,105,.3)":"none"}}>
           <Ic n={g.ic} size={21} sw={on?2.3:1.9}/><span>{g.label}</span>
         </button>);})}
     </div>
@@ -341,8 +323,8 @@ function PageTitle({icon, title, sub, right}) {
   return(
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:16}}>
       <div style={{display:"flex",alignItems:"center",gap:12,minWidth:0}}>
-        {icon&&<div style={{width:42,height:42,borderRadius:14,background:"linear-gradient(135deg,rgba(52,211,153,.35),rgba(34,211,238,.25))",border:"1px solid rgba(94,234,212,.4)",display:"flex",alignItems:"center",justifyContent:"center",color:"#5eead4",fontSize:20}}><Ic n={icon}/></div>}
-        <div style={{minWidth:0}}><h2 style={{color:"#f4fbf7",fontSize:22,fontWeight:800,fontFamily:"'Syne',sans-serif",letterSpacing:"-.3px"}}>{title}</h2>{sub&&<p style={{color:"#9db3a8",fontSize:12.5,marginTop:1}}>{sub}</p>}</div>
+        {icon&&<div style={{width:42,height:42,borderRadius:14,background:"linear-gradient(135deg,rgba(52,211,153,.35),rgba(34,211,238,.25))",border:"1px solid rgba(94,234,212,.4)",display:"flex",alignItems:"center",justifyContent:"center",color:"#0f766e",fontSize:20}}><Ic n={icon}/></div>}
+        <div style={{minWidth:0}}><h2 style={{color:"#0f172a",fontSize:22,fontWeight:700,fontFamily:"'Inter','Segoe UI',system-ui,sans-serif",letterSpacing:"-.3px"}}>{title}</h2>{sub&&<p style={{color:"#475569",fontSize:12.5,marginTop:1}}>{sub}</p>}</div>
       </div>{right}
     </div>
   );
@@ -387,7 +369,7 @@ export default function App() {
   if(!user || !getToken()) return <LoginScreen onLogin={login}/>;
 
   return(
-    <div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",minHeight:"100vh"}}>
+    <div style={{fontFamily:"'Inter','Segoe UI',system-ui,sans-serif",minHeight:"100vh"}}>
       {toast && <Toast {...toast}/>}
       {user.role==="employee"
         ? <EmpApp user={user} notify={notify} page={page} setPage={setPage} onLogout={logout}/>
@@ -407,17 +389,17 @@ function LoginScreen({onLogin}) {
     } catch(e) { setErr(e.message); setLoading(false); }
   };
   return(
-    <div style={{minHeight:"100vh",background:"radial-gradient(1200px 600px at 50% -10%,#14532d 0%,#0a1a10 45%,#050806 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}>
+    <div style={{minHeight:"100vh",background:"radial-gradient(1200px 600px at 50% -10%,#0f172a 0%,#ffffff 45%,#000000 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}>
       <div style={{width:"100%",maxWidth:400,animation:"fadeUp .5s ease"}}>
         <div style={{textAlign:"center",marginBottom:32}}>
-          <div style={{width:72,height:72,background:"rgba(255,255,255,0.14)",borderRadius:20,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px",backdropFilter:"blur(10px)",border:"1px solid rgba(255,255,255,0.18)"}}>
+          <div style={{width:72,height:72,background:"#e2e8f0",borderRadius:20,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px",backdropFilter:"blur(10px)",border:"1px solid #e2e8f0"}}>
             <span style={{fontSize:36}}>📍</span>
           </div>
-          <h1 style={{color:C.white,fontSize:26,fontWeight:900,fontFamily:"'Syne',sans-serif",letterSpacing:"-0.5px",margin:"0 0 4px"}}>SmartAi Attendance</h1>
+          <h1 style={{color:C.white,fontSize:26,fontWeight:700,fontFamily:"'Inter','Segoe UI',system-ui,sans-serif",letterSpacing:"-0.5px",margin:"0 0 4px"}}>SmartAi Attendance</h1>
           <p style={{color:"rgba(255,255,255,0.55)",fontSize:12,fontWeight:600,letterSpacing:0.5}}>by 3SL Media Labs</p>
         </div>
         <div style={{background:C.card,borderRadius:26,padding:28,border:`1px solid ${C.g200}`,boxShadow:"0 28px 72px rgba(0,0,0,0.55)"}}>
-          <h2 style={{color:C.g800,fontSize:20,fontWeight:800,marginBottom:18}}>Sign in</h2>
+          <h2 style={{color:C.g800,fontSize:20,fontWeight:700,marginBottom:18}}>Sign in</h2>
           <label style={S.label}>Phone number</label>
           <input style={S.input} type="tel" placeholder="9876543210" value={ph} onChange={e=>setPh(e.target.value)}/>
           <label style={S.label}>Password</label>
@@ -436,17 +418,20 @@ function LoginScreen({onLogin}) {
 function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   const [branches, setBranches] = useState([]);
   const [todayAtt, setTodayAtt] = useState(null);
+  const [pending, setPending] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
   const [loading, setLoading] = useState(true);
+  const remindedRef = useRef({});
 
   const load = useCallback(async () => {
     try {
-      const [br, att] = await Promise.all([
+      const [br, att, pend] = await Promise.all([
         GET("/api/branches"),
         GET("/api/attendance", {date: today(), employee_id: user.id}),
+        GET("/api/attendance/pending-checkout").catch(()=>({record:null})),
       ]);
       setBranches((br||[]).filter(b=>!b.org_id||b.org_id===user.org_id));
-      // one row per slot; each row carries BOTH check_in_time and check_out_time
+      setPending(pend||{record:null});
       const rows = (att||[]).filter(r=>r.check_in_time).sort((a,b)=>(a.slot||1)-(b.slot||1));
       const open = rows.find(r=>!r.check_out_time) || null;
       const last = rows[rows.length-1] || null;
@@ -457,13 +442,33 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   },[user.id]);
 
   useEffect(()=>{ load(); },[load]);
-  // keep the open-shift state fresh (auto check-out, admin edits)
   useEffect(()=>{ const t=setInterval(load,60000); const v=()=>{ if(!document.hidden) load(); }; document.addEventListener("visibilitychange",v); return ()=>{clearInterval(t);document.removeEventListener("visibilitychange",v);}; },[load]);
+
+  // reminder 15 min before shift end (in-app toast + system notification when allowed)
+  useEffect(()=>{
+    const o = todayAtt?.open;
+    if(!o || !o.shift_end) return;
+    const endM = toM(String(o.shift_end).slice(0,5));
+    const fire = () => {
+      if(remindedRef.current[o.id]) return;
+      remindedRef.current[o.id] = true;
+      const msg = "Your shift is ending soon — remember to check out. A missed check-out is penalised.";
+      notify(msg, "warn");
+      try { if("Notification" in window && Notification.permission==="granted") new Notification("Check-out reminder", {body: msg, icon: "/icon-192.png"}); } catch(e) {}
+    };
+    const tick = () => { const left = endM - toM(nowT()); if(left <= 15 && left >= -60) fire(); };
+    tick();
+    const t = setInterval(tick, 30000);
+    return ()=>clearInterval(t);
+  },[todayAtt?.open?.id]);
+
+  const askNotifyPermission = () => { try { if("Notification" in window && Notification.permission==="default") Notification.requestPermission(); } catch(e) {} };
 
   const handleScan = (qd) => {
     setShowScanner(false);
     const scBr = branches.find(b=>b.id===qd.branchId);
     if(!scBr) { notify("Branch not found", "error"); return; }
+    if(pending?.record) { notify("Resolve your pending check-out first", "error"); return; }
     if(todayAtt?.status==="done") { notify("Both shifts complete for today", "error"); return; }
     notify("📍 Checking your location…", "info");
     if(navigator.geolocation) {
@@ -477,31 +482,26 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
           processAtt(qd.branchId, pos.coords);
         },
         (geoErr) => {
-          const msg = geoErr.code===1
-            ? "⚠ Location permission denied — marking without geo verification"
-            : "⚠ GPS unavailable — marking without geo verification";
-          notify(msg, "warn");
+          notify(geoErr.code===1 ? "⚠ Location permission denied — marking without geo verification" : "⚠ GPS unavailable — marking without geo verification", "warn");
           processAtt(qd.branchId, null);
         },
         {timeout:10000, enableHighAccuracy:true, maximumAge:0}
       );
-    } else {
-      notify("⚠ GPS not supported — marking anyway", "warn");
-      processAtt(qd.branchId, null);
-    }
-  }
+    } else { notify("⚠ GPS not supported — marking anyway", "warn"); processAtt(qd.branchId, null); }
+  };
 
   const processAtt = async (branchId, coords) => {
     try {
       if(!todayAtt?.open) {
+        askNotifyPermission();
         const fp = await getDeviceFingerprint();
         const res = await POST("/api/attendance/checkin", {branch_id:branchId, geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords, device_fp:fp});
-        if(res.blocked) { notify(res.error, "error"); return; }
+        if(res.blocked) { notify(res.error, "error"); load(); return; }
         if(res.needsApproval) notify(`${res.lateMins}m late — approval sent ⏳`,"warn");
         else if(res.isLate) notify(`Checked in ${res.lateMins}m late ⚠`,"warn");
         else notify(`✅ Checked in at ${nowT()} — Shift ${res.slot||1}`);
       } else {
-        const res = await POST("/api/attendance/checkout", {geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords});
+        const res = await POST("/api/attendance/checkout", {branch_id:branchId, geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords});
         const h=Math.floor((res.worked_mins||0)/60), m=(res.worked_mins||0)%60;
         if(res.capped) notify(`⚠ ${res.message||"Hours capped"}`,"warn");
         else notify(`✅ Checked out at ${nowT()} — ${h}h ${m}m`);
@@ -510,8 +510,30 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
     } catch(e) { notify(e.message,"error"); }
   };
 
+  // field staff: check out from anywhere (no QR / geo-fence)
+  const fieldCheckout = () => {
+    const go = async (coords) => {
+      try {
+        const res = await POST("/api/attendance/checkout", {geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords});
+        const h=Math.floor((res.worked_mins||0)/60), m=(res.worked_mins||0)%60;
+        notify(`✅ Checked out at ${nowT()} — ${h}h ${m}m`); load();
+      } catch(e) { notify(e.message,"error"); }
+    };
+    if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>go(p.coords),()=>go(null),{timeout:6000,maximumAge:60000});
+    else go(null);
+  };
+
+  const doBreak = async (action) => {
+    try { await POST("/api/attendance/break",{action}); notify(action==="start"?"Break started":"Break ended"); load(); }
+    catch(e) { notify(e.message,"error"); }
+  };
+
+  const requestMissed = async (record_id, time, reason) => {
+    try { await POST("/api/attendance/missed-checkout",{record_id,time,reason}); notify("Request sent to your manager ✓"); load(); }
+    catch(e) { notify(e.message,"error"); }
+  };
+
   const myBranch = branches.find(b=>b.id===user.branch_id);
-  const myBranches = branches;
     const empGroups=[
     {id:"home",label:"Home",ic:"house",items:[{k:"home",l:"Home",ic:"house"}]},
     {id:"attendance",label:"Attendance",ic:"calendar-check",items:[{k:"history",l:"History",ic:"clipboard-list"},{k:"calendar",l:"Calendar",ic:"calendar-days"},{k:"shifts",l:"Shifts",ic:"clock"}]},
@@ -520,7 +542,8 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   ];
   const empCur = empGroups.find(g=>g.items.some(i=>i.k===page)) || empGroups[0];
   const pages={
-    home: <EmpHome user={user} branch={myBranch} todayAtt={todayAtt} loading={loading} onScan={()=>setShowScanner(true)}/>,
+    home: <EmpHome user={user} branch={myBranch} todayAtt={todayAtt} pending={pending} loading={loading}
+            onScan={()=>setShowScanner(true)} onFieldCheckout={fieldCheckout} onBreak={doBreak} onRequestMissed={requestMissed}/>,
     shifts: <EmpShifts user={user} notify={notify}/>,
     history: <EmpHistory user={user} notify={notify}/>,
     salary: <EmpSalary user={user} notify={notify}/>,
@@ -533,15 +556,15 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   const pickGroup = g => setPage(g.items.some(i=>i.k===lastIn.current[g.id]) ? lastIn.current[g.id] : g.items[0].k);
   const body = (
     <>
-      {showScanner&&<QRScanner onScan={handleScan} onClose={()=>setShowScanner(false)} branches={myBranches} user={user}/>}
+      {showScanner&&<QRScanner onScan={handleScan} onClose={()=>setShowScanner(false)} branches={branches} user={user}/>}
       <GroupTabs items={empCur.items} page={page} setPage={setPage}/>
-      <div style={{flex:1,overflowY:"auto",paddingBottom:100}}><div key={page} className="pg">{pages[page]||pages.home}</div></div>
+      <div style={{flex:1,overflowY:"auto",paddingBottom:100}}><div key={page} className="pg" style={{maxWidth:760,margin:"0 auto"}}>{pages[page]||pages.home}</div></div>
       <GlassBottomNav groups={empGroups} activeGroup={empCur.id} onPick={pickGroup}/>
     </>
   );
   if(embedded) return body;
   return(
-    <div style={{display:"flex",flexDirection:"column",height:"100vh",maxWidth:480,margin:"0 auto"}}>
+    <div style={{display:"flex",flexDirection:"column",height:"100vh",maxWidth:880,margin:"0 auto"}}>
       <TopBar user={user} onLogout={onLogout}/>
       {body}
     </div>
@@ -549,52 +572,96 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
 }
 
 
-function EmpHome({user, branch, todayAtt, loading, onScan}) {
+function EmpHome({user, branch, todayAtt, pending, loading, onScan, onFieldCheckout, onBreak, onRequestMissed}) {
   const sc = STATUS_CFG[user.status||"active"]||STATUS_CFG.active;
   const rows = todayAtt?.rows || [];
   const open = todayAtt?.open || null;
   const status = todayAtt?.status || "out";
+  const isField = !!pending?.is_field;
+  const blocked = !!pending?.record;
   const [stats, setStats] = useState(null);
-  const [tick, setTick] = useState(0);
-  useEffect(()=>{ const t=setInterval(()=>setTick(x=>x+1),60000); return ()=>clearInterval(t); },[]);
+  const [, setTick] = useState(0);
+  const [mTime, setMTime] = useState("");
+  const [mReason, setMReason] = useState("");
+  useEffect(()=>{ const t=setInterval(()=>setTick(x=>x+1),30000); return ()=>clearInterval(t); },[]);
+  useEffect(()=>{ if(pending?.record) setMTime(String(pending.record.shift_end||"18:00").slice(0,5)); },[pending?.record?.id]);
 
   useEffect(()=>{
     const n=new Date();
     GET("/api/my-salary",{year:n.getFullYear(),month:n.getMonth()+1}).then(r=>setStats(r)).catch(()=>{});
-  },[user.id, rows.length, status]);
+  },[user.id, rows.length, status, blocked]);
 
   const hhmm = t => t ? String(t).slice(0,5) : "—";
   const firstIn = rows[0]?.check_in_time, lastOut = [...rows].reverse().find(r=>r.check_out_time)?.check_out_time;
   const workedTotal = rows.reduce((a,r)=>a+(r.worked_mins!=null ? Number(r.worked_mins) : (r.check_out_time ? Math.max(0,toM(r.check_out_time)-toM(r.check_in_time)) : 0)),0);
   const openMins = open ? Math.max(0, toM(nowT()) - toM(open.check_in_time)) : 0;
-  const forgot = open && openMins >= 600;
+  const breakSince = open?.break_start ? String(open.break_start).slice(0,5) : null;
+  const breakMinsNow = breakSince ? Math.max(0, toM(nowT()) - toM(breakSince)) : 0;
+  const leftMins = open?.shift_end ? toM(String(open.shift_end).slice(0,5)) - toM(nowT()) : null;
+  const forgot = open && (openMins >= 600 || (leftMins!=null && leftMins < -60));
+  const nearEnd = open && leftMins!=null && leftMins <= 15 && leftMins >= -60;
   const hr = new Date().getHours();
   const greet = hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
-  const btn = {
-    out:{t:"Scan to Check In", s:"Shift 1 · geo-fenced", ic:"log-in", g:"linear-gradient(135deg,#34d399,#22d3ee)"},
-    in:{t:"Scan to Check Out", s:"Tap when your shift ends", ic:"log-out", g:"linear-gradient(135deg,#fb7185,#f59e0b)"},
-    between:{t:"Scan to Check In — Shift 2", s:"Split shift", ic:"log-in", g:"linear-gradient(135deg,#a78bfa,#38bdf8)"},
-    done:{t:"Day complete", s:"Both shifts recorded", ic:"circle-check", g:"rgba(255,255,255,.10)"},
-  }[status];
+  const btn = blocked
+    ? {t:"Check-in locked", s:"Get your pending check-out approved first", ic:"lock", g:"#e2e8f0", dark:true}
+    : {
+      out:{t:"Scan to Check In", s:"Scan the store QR · geo-fenced", ic:"log-in", g:"#047857"},
+      in: isField
+        ? {t:"Check Out", s:"Field staff · from anywhere", ic:"log-out", g:"#b91c1c"}
+        : {t:"Scan to Check Out", s:"Scan the store QR to finish", ic:"log-out", g:"#b91c1c"},
+      between:{t:"Scan to Check In — Shift 2", s:"Split shift", ic:"log-in", g:"#4338ca"},
+      done:{t:"Day complete", s:"Both shifts recorded", ic:"circle-check", g:"#e2e8f0", dark:true},
+    }[status];
+  const act = () => (status==="in" && isField) ? onFieldCheckout() : onScan();
+  const disabled = blocked || status==="done" || loading;
+  const adds = (stats?.adjustments||[]).filter(a=>["bonus","overtime"].includes(a.type));
+  const cuts = (stats?.adjustments||[]).filter(a=>!["bonus","overtime"].includes(a.type));
 
   return(
     <div style={{padding:20}}>
-      <div style={{background:"linear-gradient(135deg,rgba(16,185,129,.55),rgba(14,165,233,.35) 60%,rgba(99,102,241,.35))",border:"1px solid rgba(255,255,255,.22)",borderRadius:26,padding:22,marginBottom:16,position:"relative",overflow:"hidden",boxShadow:"0 18px 44px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25)",backdropFilter:"blur(18px)",WebkitBackdropFilter:"blur(18px)"}}>
-        <div style={{position:"absolute",top:-40,right:-30,width:150,height:150,background:"radial-gradient(circle,rgba(255,255,255,.28),transparent 70%)",borderRadius:"50%",animation:"floaty 6s ease-in-out infinite"}}/>
+      <div style={{background:"linear-gradient(135deg,#000,#04251c 62%,#065f46)",borderRadius:20,padding:22,marginBottom:16,position:"relative",overflow:"hidden",boxShadow:"0 10px 30px rgba(0,0,0,.18)"}}>
+        <div style={{position:"absolute",top:-50,right:-40,width:190,height:190,background:"radial-gradient(circle,rgba(16,185,129,.35),transparent 70%)",borderRadius:"50%"}}/>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",position:"relative"}}>
           <div>
-            <p style={{color:"rgba(255,255,255,.75)",fontSize:12.5,fontWeight:600}}>{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</p>
-            <h2 style={{color:"#fff",fontSize:23,fontWeight:800,margin:"4px 0 2px",fontFamily:"'Syne',sans-serif"}}>{greet}, {user.name?.split(" ")[0]} 👋</h2>
-            <p style={{color:"rgba(255,255,255,.75)",fontSize:13}}>{user.designation} · {branch?.name||user.branch_name}</p>
+            <p style={{color:"rgba(255,255,255,.75)",fontSize:13,fontWeight:500}}>{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</p>
+            <h2 style={{color:"#fff",fontSize:24,fontWeight:700,margin:"4px 0 2px",letterSpacing:"-.3px"}}>{greet}, {user.name?.split(" ")[0]}</h2>
+            <p style={{color:"rgba(255,255,255,.8)",fontSize:13.5}}>{user.designation} · {branch?.name||user.branch_name}{isField?" · Field staff":""}</p>
           </div>
-          <span style={{background:sc.bg,color:sc.color,fontSize:11,padding:"4px 11px",borderRadius:20,fontWeight:800,border:`1px solid ${sc.color}55`}}>{sc.label}</span>
+          <span style={{background:"#ecfdf5",color:"#065f46",fontSize:12,padding:"4px 11px",borderRadius:20,fontWeight:700}}>{sc.label}</span>
         </div>
+        {open&&leftMins!=null&&<p style={{position:"relative",color:leftMins>0?"#a7f3d2":"#fecaca",fontSize:14,fontWeight:700,marginTop:14}}>{leftMins>0?`Shift ends in ${Math.floor(leftMins/60)}h ${leftMins%60}m`:`Shift ended ${Math.abs(leftMins)} min ago — please check out`}</p>}
       </div>
 
-      {forgot&&(
-        <div style={{display:"flex",gap:10,alignItems:"center",background:"linear-gradient(135deg,rgba(245,158,11,.28),rgba(244,63,94,.18))",border:"1px solid rgba(251,191,36,.5)",borderRadius:18,padding:"12px 14px",marginBottom:14,animation:"glow 2.4s ease-in-out infinite"}}>
-          <span style={{color:"#fbbf24",fontSize:22,display:"flex"}}><Ic n="alarm-clock"/></span>
-          <div><p style={{color:"#fde68a",fontWeight:800,fontSize:13.5}}>Still checked in</p><p style={{color:"#fcd9a8",fontSize:12}}>Open for {Math.floor(openMins/60)}h {openMins%60}m. Scan to check out — otherwise the system auto-checks you out.</p></div>
+      {blocked&&(
+        <div style={{background:"#fff1f2",border:"1px solid #fecdd3",borderRadius:16,padding:16,marginBottom:14}}>
+          <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:8}}>
+            <span style={{color:"#be123c",fontSize:22,display:"flex"}}><Ic n="siren"/></span>
+            <div><p style={{color:"#9f1239",fontWeight:700,fontSize:15}}>You didn't check out on {pending.record.date}</p>
+            <p style={{color:"#475569",fontSize:13}}>Check-in is locked until your manager approves a check-out time. A ₹{pending.penalty} penalty will be deducted from salary.</p></div>
+          </div>
+          {pending.request?.status==="pending"
+            ? <p style={{color:"#92400e",background:"#fffbeb",border:"1px solid #92400e",borderRadius:12,padding:"10px 12px",fontSize:13.5,fontWeight:600}}>Waiting for manager approval — requested {pending.request.requested_time}</p>
+            : <>
+                {pending.request?.status==="rejected"&&<p style={{color:"#be123c",fontSize:13,fontWeight:600,marginBottom:8}}>Your last request was rejected. Submit the correct time.</p>}
+                <label style={S.label}>What time did you leave?</label>
+                <input type="time" style={S.input} value={mTime} onChange={e=>setMTime(e.target.value)}/>
+                <label style={S.label}>Reason</label>
+                <input style={S.input} placeholder="e.g. phone battery died" value={mReason} onChange={e=>setMReason(e.target.value)}/>
+                <button style={S.btn} onClick={()=>onRequestMissed(pending.record.id,mTime,mReason)}>Request manager approval</button>
+              </>}
+        </div>
+      )}
+
+      {forgot&&!blocked&&(
+        <div style={{display:"flex",gap:10,alignItems:"center",background:"#fffbeb",border:"1px solid #92400e",borderRadius:16,padding:"12px 14px",marginBottom:14}}>
+          <span style={{color:"#b45309",fontSize:22,display:"flex"}}><Ic n="alarm-clock"/></span>
+          <div><p style={{color:"#92400e",fontWeight:700,fontSize:14}}>Still checked in</p><p style={{color:"#475569",fontSize:13}}>Open for {Math.floor(openMins/60)}h {openMins%60}m. Check out now — a missed check-out costs ₹{pending?.penalty||50}.</p></div>
+        </div>
+      )}
+      {nearEnd&&!forgot&&(
+        <div style={{display:"flex",gap:10,alignItems:"center",background:"#ecfdf5",border:"1px solid #a7f3d1",borderRadius:16,padding:"12px 14px",marginBottom:14}}>
+          <span style={{color:"#047857",fontSize:22,display:"flex"}}><Ic n="bell"/></span>
+          <p style={{color:"#065f46",fontWeight:600,fontSize:14}}>Shift ending soon — remember to check out.</p>
         </div>
       )}
 
@@ -605,37 +672,47 @@ function EmpHome({user, branch, todayAtt, loading, onScan}) {
 
       {open&&<WorkingClock cinTime={open.check_in_time}/>}
 
-      {isMobile()
-        ? <button onClick={onScan} disabled={status==="done"||loading}
-            style={{width:"100%",background:btn.g,border:status==="done"?"1px solid rgba(255,255,255,.14)":"1px solid rgba(255,255,255,.3)",borderRadius:24,padding:"20px",cursor:status==="done"?"not-allowed":"pointer",color:status==="done"?"#9db3a8":"#03130d",display:"flex",flexDirection:"column",alignItems:"center",gap:7,marginBottom:16,boxShadow:status==="done"?"none":"0 14px 36px rgba(34,211,238,.28)",animation:status==="done"?"none":"pulseRing 2.4s ease-out infinite"}}>
-            <span style={{fontSize:30,display:"flex"}}><Ic n={btn.ic}/></span>
-            <span style={{fontSize:16,fontWeight:800}}>{btn.t}</span>
-            <span style={{fontSize:12,opacity:.75,fontWeight:600}}>{btn.s}</span>
+      {open&&(breakSince
+        ? <div style={{display:"flex",alignItems:"center",gap:12,background:"#fffbeb",border:"1px solid #92400e",borderRadius:16,padding:"12px 14px",marginBottom:14}}>
+            <span style={{color:"#b45309",fontSize:22,display:"flex"}}><Ic n="hourglass"/></span>
+            <div style={{flex:1}}><p style={{color:"#92400e",fontWeight:700,fontSize:14}}>On break since {breakSince}</p><p style={{color:"#475569",fontSize:13}}>{breakMinsNow} min · not counted as working time</p></div>
+            <button onClick={()=>onBreak("end")} style={{...S.outline,background:"#b45309",color:"#fff",border:"none"}}>End break</button>
+          </div>
+        : <button onClick={()=>onBreak("start")} style={{...S.outline,width:"100%",marginBottom:14,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><Ic n="hourglass" size={17}/>Start break{open.break_mins>0?` · ${open.break_mins} min taken`:""}</button>)}
+
+      {(isMobile()||isField)
+        ? <button onClick={act} disabled={disabled}
+            style={{width:"100%",background:btn.g,border:"none",borderRadius:16,padding:"20px",cursor:disabled?"not-allowed":"pointer",color:btn.dark?"#475569":"#fff",display:"flex",flexDirection:"column",alignItems:"center",gap:6,marginBottom:16,boxShadow:disabled?"none":"0 8px 22px rgba(4,120,87,.28)"}}>
+            <span style={{fontSize:28,display:"flex"}}><Ic n={btn.ic}/></span>
+            <span style={{fontSize:17,fontWeight:700}}>{btn.t}</span>
+            <span style={{fontSize:13,opacity:.85,fontWeight:500}}>{btn.s}</span>
           </button>
-        : (status!=="done"&&<div style={{background:"rgba(3,14,9,.45)",border:"1.5px dashed rgba(94,234,212,.5)",borderRadius:20,padding:20,textAlign:"center",marginBottom:16}}>
-            <p style={{fontSize:26,marginBottom:6,color:"#5eead4"}}>💻</p>
-            <p style={{color:"#5eead4",fontWeight:700,fontSize:14}}>Use your mobile phone</p>
-            <p style={{color:"#9db3a8",fontSize:12}}>Attendance can only be marked from a mobile device</p>
+        : (status!=="done"&&<div style={{background:"#f8fafc",border:"1.5px dashed #94a3b8",borderRadius:16,padding:20,textAlign:"center",marginBottom:16}}>
+            <p style={{fontSize:26,marginBottom:6,color:"#047857"}}>💻</p>
+            <p style={{color:"#0f172a",fontWeight:700,fontSize:15}}>Use your mobile phone</p>
+            <p style={{color:"#475569",fontSize:13}}>Attendance can only be marked from a mobile device</p>
           </div>)
       }
 
       {rows.length>0&&(
-        <div style={{background:C.card,borderRadius:22,padding:16,marginBottom:16}}>
-          <p style={{color:"#9db3a8",fontSize:11.5,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",marginBottom:10}}>Today's log</p>
+        <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16}}>
+          <p style={{color:"#475569",fontSize:12.5,fontWeight:700,letterSpacing:.4,textTransform:"uppercase",marginBottom:10}}>Today's log</p>
           {rows.map((r,i)=>{
             const w = r.worked_mins!=null ? Number(r.worked_mins) : (r.check_out_time ? Math.max(0,toM(r.check_out_time)-toM(r.check_in_time)) : null);
             return(
-              <div key={r.id||i} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderTop:i?"1px solid rgba(255,255,255,.08)":"none"}}>
-                <div style={{width:30,height:30,borderRadius:10,background:"rgba(52,211,153,.18)",color:"#34d399",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:12}}>S{r.slot||i+1}</div>
+              <div key={r.id||i} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderTop:i?"1px solid #e2e8f0":"none"}}>
+                <div style={{width:32,height:32,borderRadius:10,background:"#ecfdf5",color:"#047857",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:13}}>S{r.slot||i+1}</div>
                 <div style={{flex:1}}>
-                  <p style={{color:"#f4fbf7",fontSize:14,fontWeight:700}}>{hhmm(r.check_in_time)} <span style={{color:"#6f8f80"}}>→</span> {r.check_out_time?hhmm(r.check_out_time):<span style={{color:"#fbbf24"}}>running</span>}</p>
+                  <p style={{color:"#0f172a",fontSize:15,fontWeight:600}}>{hhmm(r.check_in_time)} <span style={{color:"#64748b"}}>→</span> {r.check_out_time?hhmm(r.check_out_time):<span style={{color:"#b45309"}}>running</span>}</p>
                   <div style={{display:"flex",gap:6,marginTop:3,flexWrap:"wrap"}}>
-                    {r.is_late&&<span style={{background:"rgba(245,158,11,.18)",color:"#fbbf24",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{r.late_mins}m late</span>}
-                    {r.is_early_checkout&&<span style={{background:"rgba(244,63,94,.18)",color:"#fb7185",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Early -{r.early_mins}m</span>}
-                    {r.is_auto_checkout&&<span style={{background:"rgba(139,92,246,.2)",color:"#a78bfa",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>🤖 Auto check-out</span>}
+                    {r.is_late&&<span style={{background:"#fffbeb",color:"#92400e",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:600}}>{r.late_mins}m late</span>}
+                    {r.is_early_checkout&&<span style={{background:"#fff1f2",color:"#9f1239",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:600}}>Early -{r.early_mins}m</span>}
+                    {r.break_mins>0&&<span style={{background:"#f1f5f9",color:"#334155",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:600}}>Break {r.break_mins}m</span>}
+                    {r.is_auto_checkout&&<span style={{background:"#f5f3ff",color:"#5b21b6",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:600}}>Auto check-out</span>}
+                    {r.missed_checkout&&<span style={{background:"#fff1f2",color:"#9f1239",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:600}}>Missed check-out</span>}
                   </div>
                 </div>
-                <span style={{color:"#9db3a8",fontSize:13,fontWeight:700}}>{w!=null?`${Math.floor(w/60)}h ${pad(w%60)}m`:"—"}</span>
+                <span style={{color:"#334155",fontSize:14,fontWeight:700}}>{w!=null?`${Math.floor(w/60)}h ${pad(w%60)}m`:"—"}</span>
               </div>
             );
           })}
@@ -643,21 +720,18 @@ function EmpHome({user, branch, todayAtt, loading, onScan}) {
       )}
 
       {stats&&(
-        <div style={{background:C.card,borderRadius:22,padding:18}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
-            <div>
-              <p style={{color:"#9db3a8",fontSize:11.5,fontWeight:700,letterSpacing:.5,textTransform:"uppercase"}}>This month · net pay{stats.inProgress?" so far":""}</p>
-              <p style={{color:"#34d399",fontSize:30,fontWeight:900,margin:"4px 0",fontFamily:"'Syne',sans-serif"}}>{fmt(stats.netEarned||0)}</p>
-            </div>
-            <span style={{color:"#5eead4",fontSize:26,display:"flex"}}><Ic n="wallet"/></span>
-          </div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:8}}>
-            {[["Present",stats.presentDays,"#34d399"],["Absent",stats.absentDays,"#fb7185"],["Late",stats.lateDays,"#fbbf24"],["Paid days",`${Number(stats.paidDays||0).toFixed(1).replace(/\.0$/,"")}/30`,"#38bdf8"]].map(([l,v,c])=>(
-              <div key={l} style={{background:`${c}18`,border:`1px solid ${c}33`,borderRadius:14,padding:"9px 4px",textAlign:"center"}}>
-                <p style={{color:c,fontSize:16,fontWeight:900}}>{v??0}</p><p style={{color:"#9db3a8",fontSize:10,fontWeight:600}}>{l}</p>
+        <div style={{background:C.card,borderRadius:16,padding:18}}>
+          <p style={{color:"#475569",fontSize:12.5,fontWeight:700,letterSpacing:.4,textTransform:"uppercase"}}>This month · you will receive{stats.inProgress?" (so far)":""}</p>
+          <p style={{color:"#047857",fontSize:32,fontWeight:700,margin:"4px 0 12px",letterSpacing:"-.5px"}}>{fmt(stats.netEarned||0)}</p>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:12}}>
+            {[["Present",stats.presentDays,"#047857"],["Absent",stats.absentDays,"#be123c"],["Late",stats.lateDays,"#b45309"],["Paid days",`${Number(stats.paidDays||0).toFixed(1).replace(/\.0$/,"")}/30`,"#0369a1"]].map(([l,v,c])=>(
+              <div key={l} style={{background:`${c}12`,border:`1px solid ${c}30`,borderRadius:12,padding:"9px 4px",textAlign:"center"}}>
+                <p style={{color:c,fontSize:17,fontWeight:700}}>{v??0}</p><p style={{color:"#475569",fontSize:12,fontWeight:600}}>{l}</p>
               </div>))}
           </div>
-          {stats.totalDeductions>0&&<p style={{color:"#fb7185",fontSize:12.5,marginTop:10,fontWeight:600}}>Deductions: -{fmt(stats.totalDeductions||0)}</p>}
+          {cuts.map(a=>(<div key={a.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13.5,padding:"5px 0",color:"#9f1239"}}><span style={{color:"#334155"}}>{a.reason}</span><b>-{fmt(a.amount)}</b></div>))}
+          {adds.map(a=>(<div key={a.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13.5,padding:"5px 0",color:"#047857"}}><span style={{color:"#334155"}}>{a.reason}</span><b>+{fmt(a.amount)}</b></div>))}
+          <p style={{color:"#64748b",fontSize:12.5,marginTop:8}}>Full breakdown in Pay → Salary.</p>
         </div>
       )}
     </div>
@@ -690,8 +764,8 @@ function EmpShifts({user, notify}) {
       // Store org/employee default shift for fallback display
       if(shiftInfo?.emp_shift_id||shiftInfo?.org_shift_id) {
         const defaultSh = shiftInfo.emp_shift_id
-          ? {id:shiftInfo.emp_shift_id,name:shiftInfo.emp_shift_name,start_time:shiftInfo.emp_start,end_time:shiftInfo.emp_end,color:"#60a5fa",source:"employee"}
-          : {id:shiftInfo.org_shift_id,name:shiftInfo.org_shift_name,start_time:shiftInfo.org_start,end_time:shiftInfo.org_end,color:"#4ade80",source:"org"};
+          ? {id:shiftInfo.emp_shift_id,name:shiftInfo.emp_shift_name,start_time:shiftInfo.emp_start,end_time:shiftInfo.emp_end,color:"#1d4ed8",source:"employee"}
+          : {id:shiftInfo.org_shift_id,name:shiftInfo.org_shift_name,start_time:shiftInfo.org_start,end_time:shiftInfo.org_end,color:"#15803d",source:"org"};
         setDefaultShift(defaultSh);
       }
     } catch(e){notify(e.message,"error");}
@@ -713,11 +787,11 @@ function EmpShifts({user, notify}) {
   if(loading) return <Spinner/>;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>My Shifts</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>My Shifts</h2>
       <TabBar tabs={[["upcoming","📅 Schedule"],["request","🔄 Request"]]} active={tab} onChange={setTab}/>
       {tab==="upcoming"&&(
         <div>
-          {pending.length>0&&<div style={{background:"rgba(245,158,11,.10)",borderRadius:14,padding:14,marginBottom:14,border:`1px solid #fcd34d`}}><p style={{color:"#fbbf24",fontWeight:700,fontSize:13}}>⏳ {pending.length} pending request(s)</p></div>}
+          {pending.length>0&&<div style={{background:"rgba(245,158,11,.10)",borderRadius:14,padding:14,marginBottom:14,border:`1px solid #b45309`}}><p style={{color:"#b45309",fontWeight:700,fontSize:13}}>⏳ {pending.length} pending request(s)</p></div>}
           {days.map(ds=>{
             const sc=schedules.find(s=>s.date===ds&&s.is_override)||schedules.find(s=>s.date===ds&&!s.is_override);
             // Fallback to employee default shift if no schedule assigned
@@ -728,14 +802,14 @@ function EmpShifts({user, notify}) {
               <div key={ds} style={{background:isToday?`linear-gradient(135deg,${C.h8},${C.h7})`:C.white,borderRadius:16,padding:"14px 16px",marginBottom:10,boxShadow:`0 2px 8px ${C.g300}${isToday?"66":"22"}`,borderLeft:`4px solid ${shiftInfo?shiftInfo.color||C.g500:C.gr300}`}}>
                 <div style={{display:"flex",justifyContent:"space-between"}}>
                   <div>
-                    <p style={{color:isToday?C.white:C.gr900,fontWeight:800,fontSize:15}}>{fmtD(ds)} {isToday&&"· TODAY"}</p>
+                    <p style={{color:isToday?C.white:C.gr900,fontWeight:700,fontSize:15}}>{fmtD(ds)} {isToday&&"· TODAY"}</p>
                     <p style={{color:isToday?"rgba(255,255,255,0.7)":C.gr500,fontSize:13}}>
                       {shiftInfo
                         ?`${shiftInfo.shift_name||shiftInfo.name||"Shift"} · ${String(shiftInfo.start_time||"").slice(0,5)}–${String(shiftInfo.end_time||"").slice(0,5)}`
                         :"No shift assigned — contact admin"}
                     </p>
-                    {sc?.is_override&&<span style={{background:"rgba(245,158,11,.14)",color:"#fbbf24",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>OVERRIDE</span>}
-                    {defShift&&!sc&&<span style={{background:C.g100,color:C.g600,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Default shift</span>}
+                    {sc?.is_override&&<span style={{background:"rgba(245,158,11,.14)",color:"#b45309",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>OVERRIDE</span>}
+                    {defShift&&!sc&&<span style={{background:C.g100,color:C.g600,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Default shift</span>}
                   </div>
                 </div>
               </div>
@@ -744,8 +818,8 @@ function EmpShifts({user, notify}) {
         </div>
       )}
       {tab==="request"&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
-          <p style={{color:C.g800,fontWeight:800,fontSize:15,marginBottom:14}}>Request shift change</p>
+        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+          <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:14}}>Request shift change</p>
           <label style={S.label}>Date</label>
           <input style={S.input} type="date" value={reqDate} min={today()} onChange={e=>setReqDate(e.target.value)}/>
           <label style={S.label}>Requested shift</label>
@@ -776,30 +850,30 @@ function EmpHistory({user, notify}) {
   if(loading) return <Spinner/>;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>Attendance History</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Attendance History</h2>
       {Object.entries(grouped).sort((a,b)=>b[0].localeCompare(a[0])).map(([ds,recs])=>{
         const rec=recs[0]; const cin=rec?.check_in_time?{...rec,check_in_time:String(rec.check_in_time).slice(0,5)}:null; const cout=rec?.check_out_time?String(rec.check_out_time).slice(0,5):null;
         const worked=rec?.worked_mins;
         return(
-          <div key={ds} style={{background:C.card,borderRadius:18,padding:16,marginBottom:10,boxShadow:`0 2px 8px rgba(0,0,0,.28)`,borderLeft:`4px solid ${cin?.is_late?C.amber:C.g500}`}}>
+          <div key={ds} style={{background:C.card,borderRadius:18,padding:16,marginBottom:10,boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${cin?.is_late?C.amber:C.g500}`}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-              <span style={{fontWeight:800,color:C.gr900}}>{fmtD(ds)}</span>
+              <span style={{fontWeight:700,color:C.gr900}}>{fmtD(ds)}</span>
               <div style={{display:"flex",gap:6}}>
-                {cin?.shift_name&&<span style={{background:C.g100,color:C.g700,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{cin.shift_name}</span>}
-                {cin?.is_late&&<span style={{background:"rgba(245,158,11,.10)",color:C.amber,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{cin.late_mins}m LATE</span>}
-                {cin?.admin_edited&&<span style={{background:"rgba(139,92,246,.16)",color:C.violet,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>EDITED</span>}
-                {cin?.is_auto_checkout&&<span style={{background:"rgba(245,158,11,.14)",color:"#fbbf24",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>🤖 AUTO</span>}
-                {cin?.is_early_checkout&&!cin?.early_penalty_waived&&<span style={{background:"rgba(239,68,68,.14)",color:C.red,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>⚡ EARLY -{cin.early_mins}m</span>}
-                {cin?.is_early_checkout&&cin?.early_penalty_waived&&<span style={{background:"rgba(34,197,94,.14)",color:"#4ade80",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>✅ WAIVED</span>}
+                {cin?.shift_name&&<span style={{background:C.g100,color:C.g700,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{cin.shift_name}</span>}
+                {cin?.is_late&&<span style={{background:"rgba(245,158,11,.10)",color:C.amber,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{cin.late_mins}m LATE</span>}
+                {cin?.admin_edited&&<span style={{background:"rgba(139,92,246,.16)",color:C.violet,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>EDITED</span>}
+                {cin?.is_auto_checkout&&<span style={{background:"rgba(245,158,11,.14)",color:"#b45309",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>🤖 AUTO</span>}
+                {cin?.is_early_checkout&&!cin?.early_penalty_waived&&<span style={{background:"rgba(239,68,68,.14)",color:C.red,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>⚡ EARLY -{cin.early_mins}m</span>}
+                {cin?.is_early_checkout&&cin?.early_penalty_waived&&<span style={{background:"rgba(34,197,94,.14)",color:"#15803d",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>✅ WAIVED</span>}
               </div>
             </div>
             {recs.filter(r=>r.check_in_time).sort((x,y)=>(x.slot||1)-(y.slot||1)).map((r,i)=>{
               const w=r.worked_mins!=null?Number(r.worked_mins):(r.check_out_time?Math.max(0,toM(r.check_out_time)-toM(r.check_in_time)):null);
               return(
                 <div key={r.id||i} style={{display:"flex",gap:14,flexWrap:"wrap",alignItems:"center",padding:i?"6px 0 0":0}}>
-                  {recs.length>1&&<span style={{color:"#6f8f80",fontWeight:800,fontSize:12}}>S{r.slot||i+1}</span>}
+                  {recs.length>1&&<span style={{color:"#64748b",fontWeight:700,fontSize:12}}>S{r.slot||i+1}</span>}
                   <span style={{color:C.g600,fontSize:14,fontWeight:600}}>▶ {String(r.check_in_time).slice(0,5)}</span>
-                  <span style={{color:r.check_out_time?C.gr500:"#fbbf24",fontSize:14}}>⏹ {r.check_out_time?String(r.check_out_time).slice(0,5):"no check-out"}</span>
+                  <span style={{color:r.check_out_time?C.gr500:"#b45309",fontSize:14}}>⏹ {r.check_out_time?String(r.check_out_time).slice(0,5):"no check-out"}</span>
                   {w!=null&&<span style={{color:C.gr500,fontSize:13}}>⏱ {Math.floor(w/60)}h {w%60}m</span>}
                 </div>);
             })}
@@ -816,51 +890,65 @@ function EmpSalary({user, notify}) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const now = new Date();
+  const [ym, setYm] = useState({y:now.getFullYear(), m:now.getMonth()+1});
   const load = () => {
     setLoading(true);
-    GET("/api/my-salary",{year:now.getFullYear(),month:now.getMonth()+1})
+    GET("/api/my-salary",{year:ym.y,month:ym.m})
       .then(r=>setReport(r))
       .catch(e=>notify(e.message,"error"))
       .finally(()=>setLoading(false));
   };
-  useEffect(()=>{ load(); },[]);
-  if(loading) return <Spinner/>;
-  if(!report) return <Empty icon="💰" msg="No salary data yet"/>;
+  useEffect(()=>{ load(); },[ym.y,ym.m]);
+  const shift = d => setYm(({y,m})=>{ let nm=m+d, ny=y; if(nm<1){nm=12;ny--;} if(nm>12){nm=1;ny++;} return {y:ny,m:nm}; });
+  const r = report;
+  const adds = (r?.adjustments||[]).filter(a=>["bonus","overtime"].includes(a.type));
+  const cuts = (r?.adjustments||[]).filter(a=>!["bonus","overtime"].includes(a.type));
+  const TL = {overtime:"Overtime",bonus:"Bonus",penalty:"Penalty",performance:"Performance",mistake:"Mistake",deduction:"Deduction",correction:"Correction"};
+  const Line = ({l,v,c,sub}) => (
+    <div style={{display:"flex",justifyContent:"space-between",gap:12,padding:"11px 0",borderBottom:"1px solid #e2e8f0"}}>
+      <div style={{minWidth:0}}><p style={{color:"#334155",fontSize:14.5}}>{l}</p>{sub&&<p style={{color:"#64748b",fontSize:12.5,marginTop:1}}>{sub}</p>}</div>
+      <span style={{color:c||"#0f172a",fontWeight:700,fontSize:14.5,whiteSpace:"nowrap"}}>{v}</span>
+    </div>);
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>Salary Dashboard</h2>
-      <div style={{background:`linear-gradient(135deg,${C.h8},${C.h6})`,borderRadius:24,padding:24,marginBottom:20}}>
-        <p style={{color:"rgba(255,255,255,0.65)",fontSize:13}}>{now.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</p>
-        <p style={{color:C.white,fontSize:36,fontWeight:900,margin:"6px 0 2px"}}>{fmt(report.netEarned||0)}</p>
-        <p style={{color:"rgba(255,255,255,0.55)",fontSize:13}}>of {fmt(report?.salary||user.salary||0)}/month</p>
-        <div style={{background:"rgba(255,255,255,0.15)",borderRadius:8,height:7,marginTop:14}}>
-          <div style={{background:C.g300,height:7,borderRadius:8,width:`${Math.min(100,((report.netEarned||0)/(user.salary||1))*100)}%`}}/>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
+        <h2 style={{color:"#0f172a",fontSize:22,fontWeight:700}}>My salary</h2>
+        <div style={{display:"flex",alignItems:"center",gap:6}}>
+          <button aria-label="Previous month" onClick={()=>shift(-1)} style={S.iconBtn}><Ic n="chevron-left"/></button>
+          <span style={{color:"#0f172a",fontWeight:600,fontSize:14,minWidth:96,textAlign:"center"}}>{MONTHS[ym.m-1].slice(0,3)} {ym.y}</span>
+          <button aria-label="Next month" onClick={()=>shift(1)} style={S.iconBtn}><Ic n="chevron-right"/></button>
         </div>
       </div>
-      {
-        ([
-          ["Days Present", report.presentDays],
-          ["Gross Earned", fmt(report.earnedGross||0)],
-          ["Late Deductions", `-${fmt(report.lateDeductions||0)}`],
-          ["CL used/allowed", `${report.clUsed||0}/${report.clAllowed||0}`],
-          ["SL used/allowed", `${report.slUsed||0}/${report.slAllowed||0}`],
-          ["Leave Deductions", `-${fmt(report.leaveDeductions||0)}`],
-          ["No-Show", `-${fmt(report.noShowDeductions||0)}`],
-          ["Early Checkout", `-${fmt(report.earlyDeductions||0)}`],
-          ["Advance Recovery", `-${fmt(report.advanceDeduction||0)}`],
-          ...(report.adjBonus>0 ? [["Bonus", `+${fmt(report.adjBonus)}`]] : []),
-          ...(report.adjDeduction>0 ? [["Manual Deduction", `-${fmt(report.adjDeduction)}`]] : []),
-          ["Net Earned", fmt(report.netEarned||0)]
-        ]).map(([l,v]) => (
-          <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"10px 0",borderBottom:`1px solid ${C.g50}`}}>
-            <span style={{color:C.gr500,fontSize:14}}>{l}</span>
-            <span style={{color:C.gr900,fontWeight:700,fontSize:14}}>{v}</span>
-          </div>
-        ))
-      }
+      {loading?<Spinner/>:!r?<Empty icon="💰" msg="No salary data yet"/>:(<>
+        <div style={{background:"linear-gradient(135deg,#000,#04251c 62%,#065f46)",borderRadius:20,padding:24,marginBottom:18,boxShadow:"0 10px 30px rgba(0,0,0,.18)"}}>
+          <p style={{color:"rgba(255,255,255,.8)",fontSize:13.5}}>Net pay you will receive{r.inProgress?" (so far)":""}</p>
+          <p style={{color:"#fff",fontSize:38,fontWeight:700,margin:"6px 0 2px",letterSpacing:"-.8px"}}>{fmt(r.netEarned||0)}</p>
+          <p style={{color:"rgba(255,255,255,.7)",fontSize:13.5}}>Monthly salary {fmt(r.salary||user.salary||0)} · {Number(r.paidDays||0).toFixed(1).replace(/\.0$/,"")} of 30 paid days</p>
+        </div>
+        <div style={{background:C.card,borderRadius:16,padding:"6px 18px",marginBottom:14}}>
+          <p style={{color:"#047857",fontWeight:700,fontSize:12.5,letterSpacing:.4,textTransform:"uppercase",padding:"12px 0 2px"}}>Earnings</p>
+          <Line l="Gross earned" sub={`${r.presentDays} present · ${r.absentDays} absent · ${r.halfDays||0} half-day`} v={fmt(r.earnedGross||0)}/>
+          {adds.map(a=><Line key={a.id} l={`${TL[a.type]||a.type}: ${a.reason}`} sub={a.created_by_name?`by ${a.created_by_name}`:null} v={`+${fmt(a.amount)}`} c="#047857"/>)}
+        </div>
+        <div style={{background:C.card,borderRadius:16,padding:"6px 18px",marginBottom:14}}>
+          <p style={{color:"#be123c",fontWeight:700,fontSize:12.5,letterSpacing:.4,textTransform:"uppercase",padding:"12px 0 2px"}}>Deductions</p>
+          <Line l="Late arrivals" sub={`${r.lateDays||0} late`} v={`-${fmt(r.lateDeductions||0)}`} c="#be123c"/>
+          {(r.leaveDeductions>0)&&<Line l="Leave deductions" v={`-${fmt(r.leaveDeductions)}`} c="#be123c"/>}
+          {(r.noShowDeductions>0)&&<Line l="No-shows" v={`-${fmt(r.noShowDeductions)}`} c="#be123c"/>}
+          <Line l="Early check-outs" v={`-${fmt(r.earlyDeductions||0)}`} c="#be123c"/>
+          <Line l="Salary advance recovery" v={`-${fmt(r.advanceDeduction||0)}`} c="#be123c"/>
+          {cuts.map(a=><Line key={a.id} l={`${TL[a.type]||a.type}: ${a.reason}`} sub={a.created_by_name?`by ${a.created_by_name}`:null} v={`-${fmt(a.amount)}`} c="#be123c"/>)}
+          <Line l="Total deductions" v={`-${fmt(r.totalDeductions||0)}`} c="#9f1239"/>
+        </div>
+        <div style={{background:"#ecfdf5",border:"1px solid #a7f3d1",borderRadius:16,padding:"16px 18px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <span style={{color:"#065f46",fontWeight:700,fontSize:16}}>Net pay</span>
+          <span style={{color:"#047857",fontWeight:700,fontSize:24}}>{fmt(r.netEarned||0)}</span>
+        </div>
+      </>)}
     </div>
   );
 }
+
 
 function EmpProfile({user, notify}) {
   const [history, setHistory] = useState([]);
@@ -870,17 +958,17 @@ function EmpProfile({user, notify}) {
   const sc=STATUS_CFG[user.status||"active"]||STATUS_CFG.active;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>My Profile</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>My Profile</h2>
       <div style={{background:`linear-gradient(135deg,${C.h8},${C.h6})`,borderRadius:24,padding:24,marginBottom:16}}>
         <div style={{width:60,height:60,background:"rgba(255,255,255,0.2)",borderRadius:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,marginBottom:14}}>👤</div>
-        <h3 style={{color:C.white,fontSize:20,fontWeight:800}}>{user.name}</h3>
+        <h3 style={{color:C.white,fontSize:20,fontWeight:700}}>{user.name}</h3>
         <p style={{color:"rgba(255,255,255,0.7)",fontSize:14}}>{user.designation}</p>
         <div style={{display:"flex",gap:8,marginTop:12}}>
           <span style={{background:sc.bg,color:sc.color,fontSize:12,padding:"4px 12px",borderRadius:20,fontWeight:700}}>{sc.label}</span>
-          <span style={{background:"rgba(255,255,255,0.15)",color:C.white,fontSize:12,padding:"4px 12px",borderRadius:20,fontWeight:700}}>{ROLE_CFG[user.role]?.label}</span>
+          <span style={{background:"#e2e8f0",color:C.white,fontSize:12,padding:"4px 12px",borderRadius:20,fontWeight:700}}>{ROLE_CFG[user.role]?.label}</span>
         </div>
       </div>
-      <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:16,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+      <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
         {[["📱 Phone",user.phone],["🏢 Branch",user.branch_name],["🏛 Organization",user.org_name],["📅 Joined",user.date_of_joining?fmtDF(user.date_of_joining):"—"]].map(([l,v])=>(
           <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"10px 0",borderBottom:`1px solid ${C.g50}`}}>
             <span style={{color:C.gr500,fontSize:14}}>{l}</span>
@@ -888,8 +976,8 @@ function EmpProfile({user, notify}) {
           </div>
         ))}
       </div>
-      <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
-        <p style={{color:C.g800,fontWeight:800,fontSize:15,marginBottom:14}}>🔑 Change Password</p>
+      <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+        <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:14}}>🔑 Change Password</p>
         <ChangePasswordBox notify={notify}/>
       </div>
     </div>
@@ -897,6 +985,160 @@ function EmpProfile({user, notify}) {
 }
 
 // ── ADMIN APP ──────────────────────────────────────────────────────────────
+const ADJ_TYPES = [
+  ["overtime","Overtime","+","#047857"],["bonus","Bonus","+","#047857"],
+  ["penalty","Penalty","−","#be123c"],["performance","Performance deduction","−","#be123c"],
+  ["mistake","Mistake deduction","−","#be123c"],["deduction","Other deduction","−","#be123c"],
+];
+
+function AdminAdjustments({user, notify, activeOrgId}) {
+  const isBA = user.role==="branch_admin";
+  const n = new Date();
+  const [emps, setEmps] = useState([]);
+  const [list, setList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [f, setF] = useState({employee_id:"", type:"overtime", amount:"", reason:"", hours:""});
+  const [month, setMonth] = useState(`${n.getFullYear()}-${pad(n.getMonth()+1)}`);
+  const [saving, setSaving] = useState(false);
+  const set = (k,v) => setF(p=>({...p,[k]:v}));
+  const [y, m] = month.split("-").map(Number);
+
+  const load = async () => {
+    try {
+      const [e, a] = await Promise.all([
+        GET("/api/employees",{org_id:activeOrgId}),
+        GET("/api/salary-adjustments",{org_id:activeOrgId,year:y,month:m}),
+      ]);
+      let staff = (e||[]).filter(x=>x.is_active!==false && x.status==="active" && x.id!==user.id);
+      if(isBA) staff = staff.filter(x=>x.branch_id===user.branch_id);
+      setEmps(staff); setList(a||[]);
+    } catch(err) { notify(err.message,"error"); }
+    finally { setLoading(false); }
+  };
+  useEffect(()=>{ if(activeOrgId) load(); },[activeOrgId,month]);
+
+  const emp = emps.find(x=>x.id===f.employee_id);
+  const hourly = emp ? Number(emp.salary||0)/30/8 : 0;
+  const suggest = f.type==="overtime" && Number(f.hours)>0 && hourly>0 ? Math.round(Number(f.hours)*hourly) : null;
+  const meta = ADJ_TYPES.find(t=>t[0]===f.type);
+
+  const save = async () => {
+    if(!f.employee_id) { notify("Choose an employee","error"); return; }
+    if(!(Number(f.amount)>0)) { notify("Enter an amount","error"); return; }
+    if(!f.reason.trim()) { notify("Add a reason","error"); return; }
+    setSaving(true);
+    try {
+      await POST("/api/salary-adjustments",{org_id:activeOrgId,employee_id:f.employee_id,type:f.type,amount:Number(f.amount),reason:f.reason.trim(),year:y,month:m});
+      notify(`${meta[1]} recorded ✓`);
+      setF(p=>({...p,amount:"",reason:"",hours:""})); load();
+    } catch(err) { notify(err.message,"error"); }
+    finally { setSaving(false); }
+  };
+  const remove = async (id) => {
+    try { await fetchDelete(id); notify("Removed"); load(); } catch(err) { notify(err.message,"error"); }
+  };
+  const fetchDelete = (id) => DEL("/api/salary-adjustments/"+id);
+
+  return(
+    <div style={{padding:20}}>
+      <PageTitle icon="banknote" title="Pay adjustments" sub={isBA?"Record overtime, penalties and performance deductions for your branch staff":"Overtime, penalties, performance and mistake deductions"}/>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(340px,1fr))",gap:16,alignItems:"start"}}>
+        <div style={{background:C.card,borderRadius:16,padding:18}}>
+          <p style={{color:"#0f172a",fontWeight:700,fontSize:16,marginBottom:12}}>New entry</p>
+          <label style={S.label}>Employee</label>
+          <select style={S.select} value={f.employee_id} onChange={e=>set("employee_id",e.target.value)}>
+            <option value="">Select employee…</option>
+            {emps.map(x=><option key={x.id} value={x.id}>{x.name}{x.branch_name?` · ${x.branch_name}`:""}</option>)}
+          </select>
+          <label style={S.label}>Type</label>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
+            {ADJ_TYPES.map(([k,l,sg,c])=>(
+              <button key={k} onClick={()=>set("type",k)} style={{padding:"10px 8px",minHeight:44,borderRadius:12,cursor:"pointer",border:`1.5px solid ${f.type===k?c:"#cbd5e1"}`,background:f.type===k?`${c}14`:"#fff",color:f.type===k?c:"#334155",fontWeight:700,fontSize:13.5,textAlign:"left"}}>{sg} {l}</button>
+            ))}
+          </div>
+          {f.type==="overtime"&&<>
+            <label style={S.label}>Overtime hours (optional helper)</label>
+            <input style={S.input} type="number" step="0.5" min="0" placeholder="e.g. 2.5" value={f.hours} onChange={e=>set("hours",e.target.value)}/>
+            {suggest!=null&&<button onClick={()=>set("amount",String(suggest))} style={{...S.outline,marginBottom:10}}>Use {fmt(suggest)} ({f.hours}h × {fmt(Math.round(hourly))}/h)</button>}
+          </>}
+          <label style={S.label}>Amount (₹)</label>
+          <input style={S.input} type="number" min="0" placeholder="0" value={f.amount} onChange={e=>set("amount",e.target.value)}/>
+          <label style={S.label}>Reason</label>
+          <input style={S.input} placeholder={f.type==="overtime"?"e.g. Sunday event cover":f.type==="performance"?"e.g. Missed daily target":"e.g. Wrong order packed"} value={f.reason} onChange={e=>set("reason",e.target.value)}/>
+          <label style={S.label}>Applies to salary month</label>
+          <input style={S.input} type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
+          <button style={{...S.btn,opacity:saving?.6:1}} disabled={saving} onClick={save}>{saving?"Saving…":`Record ${meta[1].toLowerCase()}`}</button>
+          <p style={{color:"#64748b",fontSize:12.5,marginTop:8}}>The employee sees this, with your name, in their salary breakdown.</p>
+        </div>
+
+        <div>
+          <p style={{color:"#0f172a",fontWeight:700,fontSize:16,marginBottom:10}}>{MONTHS[m-1]} {y} entries</p>
+          {loading?<Spinner/>:list.length===0?<Empty icon="📋" msg="No entries this month"/>:list.map(a=>{
+            const add=["bonus","overtime"].includes(a.type); const c=add?"#047857":"#be123c";
+            const canDel = !isBA || a.created_by===user.id;
+            return(
+              <div key={a.id} style={{background:C.card,borderRadius:14,padding:"12px 14px",marginBottom:8,display:"flex",alignItems:"center",gap:12,borderLeft:`4px solid ${c}`}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <p style={{color:"#0f172a",fontWeight:700,fontSize:14.5}}>{a.employee_name} <span style={{color:c,fontSize:12.5,fontWeight:700,background:`${c}14`,padding:"2px 8px",borderRadius:20,marginLeft:4}}>{(ADJ_TYPES.find(t=>t[0]===a.type)||[0,a.type])[1]}</span></p>
+                  <p style={{color:"#475569",fontSize:13}}>{a.reason}{a.created_by_name?` · by ${a.created_by_name}`:""}</p>
+                </div>
+                <b style={{color:c,fontSize:15.5}}>{add?"+":"-"}{fmt(a.amount)}</b>
+                {canDel&&<button aria-label="Delete entry" onClick={()=>remove(a.id)} style={{...S.iconBtn,color:"#be123c"}}><Ic n="trash-2"/></button>}
+              </div>);
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CheckoutApprovals({user, notify, activeOrgId}) {
+  const [rows, setRows] = useState([]);
+  const [times, setTimes] = useState({});
+  const load = () => GET("/api/checkout-requests",{org_id:activeOrgId,status:"pending"}).then(r=>setRows(r||[])).catch(()=>{});
+  useEffect(()=>{ if(activeOrgId) load(); },[activeOrgId]);
+  const act = async (r, action, waive) => {
+    try {
+      const res = await PATCH("/api/checkout-requests/"+r.id,{action,time:times[r.id]||r.requested_time,waive_penalty:!!waive});
+      notify(action==="reject"?"Rejected":res.penalty?`Approved · ₹${res.penalty} penalty applied`:"Approved"); load();
+    } catch(e) { notify(e.message,"error"); }
+  };
+  if(!rows.length) return null;
+  return(
+    <div style={{padding:"20px 20px 0"}}>
+      <h3 style={{color:"#0f172a",fontSize:17,fontWeight:700,marginBottom:10}}>Missed check-out approvals <span style={{background:"#be123c",color:"#fff",borderRadius:20,fontSize:12.5,padding:"1px 9px",marginLeft:6}}>{rows.length}</span></h3>
+      {rows.map(r=>(
+        <div key={r.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:10,borderLeft:"4px solid #be123c"}}>
+          <p style={{color:"#0f172a",fontWeight:700,fontSize:15}}>{r.employee_name} <span style={{color:"#64748b",fontWeight:500,fontSize:13.5}}>· {r.designation}</span></p>
+          <p style={{color:"#334155",fontSize:14,margin:"4px 0"}}>Forgot to check out on <b>{r.date}</b> · checked in {String(r.check_in_time).slice(0,5)}{r.shift_end?` · shift ends ${String(r.shift_end).slice(0,5)}`:""}</p>
+          <p style={{color:"#475569",fontSize:13.5}}>Says they left at <b>{r.requested_time}</b>{r.reason?` — "${r.reason}"`:""}</p>
+          <div style={{display:"flex",gap:8,alignItems:"center",marginTop:10,flexWrap:"wrap"}}>
+            <input type="time" style={{...S.input,width:130,marginBottom:0}} value={times[r.id]||r.requested_time} onChange={e=>setTimes(p=>({...p,[r.id]:e.target.value}))}/>
+            <button onClick={()=>act(r,"approve")} style={{...S.outline,background:"#047857",color:"#fff",border:"none"}}>Approve · ₹ penalty</button>
+            <button onClick={()=>act(r,"approve",true)} style={S.outline}>Approve, waive penalty</button>
+            <button onClick={()=>act(r,"reject")} style={{...S.outline,color:"#be123c",borderColor:"#fecdd3"}}>Reject</button>
+          </div>
+        </div>))}
+    </div>
+  );
+}
+
+function ModeToggle({personalMode, setPersonalMode}) {
+  return(
+    <div style={{display:"flex",gap:6,padding:"8px 16px 0"}}>
+      {[[false,"Admin panel","building-2"],[true,"My attendance","user"]].map(([v,l,ic])=>(
+        <button key={l} onClick={()=>setPersonalMode(v)} style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6,minHeight:40,border:`1px solid ${personalMode===v?"#047857":"#e2e8f0"}`,borderRadius:12,cursor:"pointer",background:personalMode===v?"#047857":"#fff",color:personalMode===v?"#fff":"#334155",fontWeight:700,fontSize:13}}><Ic n={ic} size={16}/>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+function useWide() {
+  const [w, setW] = useState(typeof window!=="undefined"?window.innerWidth:1200);
+  useEffect(()=>{ const f=()=>setW(window.innerWidth); window.addEventListener("resize",f); return ()=>window.removeEventListener("resize",f); },[]);
+  return w;
+}
+
 function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onLogout}) {
   const isSA=user.role==="super_admin", isOA=user.role==="org_admin", isBA=user.role==="branch_admin";
   const [personalMode, setPersonalMode] = useState(false);
@@ -912,6 +1154,7 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
       {k:"adm_approvals",l:"Approvals",ic:"circle-check"},{k:"adm_leave_hist",l:"Leaves",ic:"notebook-pen"}]},
     {id:"payroll",label:"Payroll",ic:"wallet",items:[
       {k:"adm_reports",l:"Reports",ic:"chart-column"},
+      {k:"adm_adjust",l:"Pay adjustments",ic:"banknote"},
       ...(isSA||isOA?[{k:"adm_advances",l:"Advances",ic:"credit-card"}]:[])]},
     {id:"setup",label:"Setup",ic:"settings",items:[
       {k:"adm_settings",l:"Settings",ic:"settings"},{k:"adm_qr",l:"QR codes",ic:"qr-code"}]},
@@ -926,9 +1169,10 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
     adm_staff: <AdminStaff user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_shifts: <AdminShifts user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_override: <AdminOverride user={user} notify={notify} activeOrgId={activeOrgId}/>,
-    adm_approvals: <AdminApprovals user={user} notify={notify} activeOrgId={activeOrgId}/>,
+    adm_approvals: <><CheckoutApprovals user={user} notify={notify} activeOrgId={activeOrgId}/><AdminApprovals user={user} notify={notify} activeOrgId={activeOrgId}/></>,
     adm_qr: <AdminQR notify={notify} activeOrgId={activeOrgId}/>,
     adm_reports: <AdminReports user={user} notify={notify} activeOrgId={activeOrgId}/>,
+    adm_adjust: <AdminAdjustments user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_edit: <AdminEditAtt user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_settings: <AdminSettings user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_att_table: <AdminAttendanceTable user={user} notify={notify} activeOrgId={activeOrgId}/>,
@@ -938,47 +1182,47 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
     adm_calendar: <AttendanceCalendar user={user} notify={notify} isAdmin={true} activeOrgId={activeOrgId}/>,
     adm_hierarchy: <HierarchyTable user={user} notify={notify} activeOrgId={activeOrgId}/>,
   };
-  const isDesktop = window.innerWidth >= 1024;
-  const wide = window.innerWidth >= 1280;
-  const modeToggle = isBA && (
-    <div style={{display:"flex",gap:6,padding:"8px 16px 0"}}>
-      {[[false,"Admin panel","building-2"],[true,"My attendance","user"]].map(([v,l,ic])=>(
-        <button key={l} onClick={()=>setPersonalMode(v)} style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6,minHeight:40,border:`1px solid ${personalMode===v?"rgba(94,234,212,.6)":"rgba(255,255,255,.12)"}`,borderRadius:14,cursor:"pointer",background:personalMode===v?"linear-gradient(135deg,#34d399,#22d3ee)":"rgba(255,255,255,.06)",color:personalMode===v?"#03130d":"#cfe3d8",fontWeight:700,fontSize:13}}><Ic n={ic} size={16}/>{l}</button>
-      ))}
-    </div>
-  );
+  const vw = useWide();
+  const isDesktop = vw >= 1024;
+  const wide = vw >= 1280;
+  const curItem = cur.items.find(i=>i.k===page) || cur.items[0];
+  const modeToggle = isBA && <ModeToggle personalMode={personalMode} setPersonalMode={setPersonalMode}/>;
 
   if(isDesktop) {
     return(
       <div style={{display:"flex",height:"100vh",overflow:"hidden"}}>
-        <aside style={{width:wide?248:72,minWidth:wide?248:72,background:"rgba(6,20,14,.62)",backdropFilter:"blur(26px) saturate(170%)",WebkitBackdropFilter:"blur(26px) saturate(170%)",borderRight:"1px solid rgba(255,255,255,.10)",display:"flex",flexDirection:"column",height:"100vh",position:"fixed",left:0,top:0,zIndex:20}}>
+        <aside style={{width:wide?248:72,minWidth:wide?248:72,background:"#000",borderRight:"1px solid rgba(255,255,255,.10)",display:"flex",flexDirection:"column",height:"100vh",position:"fixed",left:0,top:0,zIndex:20}}>
           <div style={{padding:wide?"20px 18px 14px":"20px 0 14px",display:"flex",alignItems:"center",gap:12,justifyContent:wide?"flex-start":"center"}}>
-            <div style={{width:40,height:40,borderRadius:14,background:"linear-gradient(135deg,#34d399,#22d3ee)",display:"flex",alignItems:"center",justifyContent:"center",color:"#03130d",boxShadow:"0 8px 22px rgba(34,211,238,.35)",fontSize:20}}><Ic n="map-pin"/></div>
-            {wide&&<div><p style={{fontFamily:"'Syne',sans-serif",color:"#f4fbf7",fontWeight:800,fontSize:15,lineHeight:1.15}}>SmartAi Attendance</p><p style={{color:"#8fb0a1",fontSize:10.5}}>by 3SL Media Labs</p></div>}
+            <div style={{width:40,height:40,borderRadius:14,background:"#059669",display:"flex",alignItems:"center",justifyContent:"center",color:"#ffffff",boxShadow:"0 8px 22px rgba(5,150,105,.35)",fontSize:20}}><Ic n="map-pin"/></div>
+            {wide&&<div><p style={{fontFamily:"'Inter','Segoe UI',system-ui,sans-serif",color:"#f4fbf7",fontWeight:700,fontSize:15,lineHeight:1.15}}>SmartAi Attendance</p><p style={{color:"#cbd5e1",fontSize:11.5}}>by 3SL Media Labs</p></div>}
           </div>
           <nav style={{flex:1,overflowY:"auto",padding:"4px 10px 10px"}} className="noscroll">
             {groups.map(g=>(
               <div key={g.id} style={{marginBottom:10}}>
-                {wide?<p style={{color:"#6f8f80",fontSize:10.5,fontWeight:800,letterSpacing:1,textTransform:"uppercase",padding:"8px 10px 6px"}}>{g.label}</p>:<div style={{height:1,background:"rgba(255,255,255,.08)",margin:"6px 10px"}}/>}
+                {wide?<p style={{color:"#9ca3af",fontSize:11.5,fontWeight:700,letterSpacing:1,textTransform:"uppercase",padding:"8px 10px 6px"}}>{g.label}</p>:<div style={{height:1,background:"rgba(255,255,255,.08)",margin:"6px 10px"}}/>}
                 {g.items.map(it=>{const on=page===it.k; return(
-                  <button key={it.k} onClick={()=>setPage(it.k)} title={it.l} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:wide?"10px 12px":"11px 0",justifyContent:wide?"flex-start":"center",minHeight:44,marginBottom:3,border:`1px solid ${on?"rgba(94,234,212,.45)":"transparent"}`,borderRadius:14,cursor:"pointer",background:on?"linear-gradient(135deg,rgba(52,211,153,.26),rgba(34,211,238,.14))":"transparent",color:on?"#e8fff6":"#a9c2b5",fontWeight:on?800:600,fontSize:13.5,textAlign:"left"}}>
-                    <span style={{color:on?"#5eead4":"#7fa392",fontSize:18,display:"flex"}}><Ic n={it.ic}/></span>{wide&&<span>{it.l}</span>}
+                  <button key={it.k} onClick={()=>setPage(it.k)} title={it.l} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:wide?"10px 12px":"11px 0",justifyContent:wide?"flex-start":"center",minHeight:44,marginBottom:3,border:`1px solid ${on?"rgba(94,234,212,.45)":"transparent"}`,borderRadius:14,cursor:"pointer",background:on?"linear-gradient(135deg,rgba(52,211,153,.26),rgba(34,211,238,.14))":"transparent",color:on?"#e8fff6":"#d1d5db",fontWeight:on?800:600,fontSize:13.5,textAlign:"left"}}>
+                    <span style={{color:on?"#5eead4":"#9ca3af",fontSize:18,display:"flex"}}><Ic n={it.ic}/></span>{wide&&<span>{it.l}</span>}
                   </button>);})}
               </div>
             ))}
           </nav>
           <div style={{padding:"12px 14px",borderTop:"1px solid rgba(255,255,255,.08)",display:"flex",alignItems:"center",gap:8,flexDirection:wide?"row":"column"}}>
             <Avatar name={user.name} size={36}/>
-            {wide&&<div style={{flex:1,minWidth:0}}><p style={{color:"#f4fbf7",fontWeight:700,fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{user.name}</p><p style={{color:"#8fb0a1",fontSize:11}}>{ROLE_CFG[user.role]?.label}</p></div>}
+            {wide&&<div style={{flex:1,minWidth:0}}><p style={{color:"#f4fbf7",fontWeight:700,fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{user.name}</p><p style={{color:"#cbd5e1",fontSize:11}}>{ROLE_CFG[user.role]?.label}</p></div>}
             <NotificationBell user={user}/>
-            <button onClick={onLogout} aria-label="Log out" style={{background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,width:36,height:36,cursor:"pointer",color:"#a9c2b5",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}><Ic n="log-out"/></button>
+            <button onClick={onLogout} aria-label="Log out" style={{background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,width:36,height:36,cursor:"pointer",color:"#d1d5db",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}><Ic n="log-out"/></button>
           </div>
         </aside>
         <main style={{marginLeft:wide?248:72,flex:1,overflowY:"auto",height:"100vh"}}>
+          <div style={{position:"sticky",top:0,zIndex:15,background:"rgba(255,255,255,.92)",backdropFilter:"blur(10px)",borderBottom:"1px solid #e2e8f0",padding:"14px 32px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <div><p style={{color:"#64748b",fontSize:12.5,fontWeight:600}}>{cur.label}</p><h1 style={{color:"#0f172a",fontSize:22,fontWeight:700,letterSpacing:"-.2px"}}>{curItem.l}</h1></div>
+            <p style={{color:"#475569",fontSize:13.5,fontWeight:600}}>{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p>
+          </div>
           {modeToggle}
           {personalMode&&isBA
             ? <BranchAdminPersonalView user={user} notify={notify} page={page} setPage={setPage}/>
-            : <><div key={page} className="pg" style={{maxWidth:1180,margin:"0 auto"}}>{pages[page]||pages.adm_home}</div></>}
+            : <><div key={page} className="pg" style={{maxWidth:1400,margin:"0 auto",padding:"0 12px"}}>{pages[page]||pages.adm_home}</div></>}
         </main>
       </div>
     );
@@ -1021,24 +1265,24 @@ function SuperAdminOrgs({notify, setActiveOrgId, setPage, activeOrgId}) {
     <div style={{padding:20}}>
       <div style={{background:`linear-gradient(135deg,${C.h8},${C.h6})`,borderRadius:24,padding:24,marginBottom:20}}>
         <p style={{color:"rgba(255,255,255,0.65)",fontSize:12,fontWeight:600,textTransform:"uppercase",letterSpacing:0.5}}>Super Admin</p>
-        <h2 style={{color:C.white,fontSize:20,fontWeight:800,margin:"4px 0"}}>All Organizations</h2>
+        <h2 style={{color:C.white,fontSize:20,fontWeight:700,margin:"4px 0"}}>All Organizations</h2>
         <p style={{color:"rgba(255,255,255,0.6)",fontSize:13}}>{orgs.length} organizations</p>
       </div>
       {orgs.map((org,i)=>{
         const isActive=org.id===activeOrgId;
-        const colors=[C.g600,C.violet,C.blue,C.pink,"#14b8a6"];
+        const colors=[C.g600,C.violet,C.blue,C.pink,"#0f766e"];
         const accent=colors[i%colors.length];
         return(
-          <div key={org.id} style={{background:C.card,borderRadius:20,padding:20,marginBottom:14,boxShadow:`0 2px 10px rgba(0,0,0,.28)`,borderLeft:`4px solid ${accent}`,outline:isActive?`2px solid ${accent}`:"none",outlineOffset:2}}>
+          <div key={org.id} style={{background:C.card,borderRadius:20,padding:20,marginBottom:14,boxShadow:`0 2px 10px rgba(15,23,42,.10)`,borderLeft:`4px solid ${accent}`,outline:isActive?`2px solid ${accent}`:"none",outlineOffset:2}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
               <div style={{display:"flex",gap:12,alignItems:"center"}}>
-                <div style={{width:44,height:44,background:`${accent}18`,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,color:accent,fontSize:16}}>{org.code?.slice(0,2)}</div>
+                <div style={{width:44,height:44,background:`${accent}18`,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,color:accent,fontSize:16}}>{org.code?.slice(0,2)}</div>
                 <div>
-                  <p style={{color:C.gr900,fontWeight:800,fontSize:16}}>{org.name}</p>
+                  <p style={{color:C.gr900,fontWeight:700,fontSize:16}}>{org.name}</p>
                   <p style={{color:C.gr500,fontSize:12}}>{org.code} · {org.plan} · {org.employee_count||0} employees</p>
                 </div>
               </div>
-              {isActive&&<span style={{background:`${accent}18`,color:accent,fontSize:11,padding:"3px 10px",borderRadius:20,fontWeight:700}}>ACTIVE</span>}
+              {isActive&&<span style={{background:`${accent}18`,color:accent,fontSize:12,padding:"3px 10px",borderRadius:20,fontWeight:700}}>ACTIVE</span>}
             </div>
             <button style={{...S.btn,background:isActive?accent:`linear-gradient(135deg,${C.h7},${C.h5})`}} onClick={()=>{setActiveOrgId(org.id);setPage("adm_home");notify(`Switched to ${org.name}`);}}>
               {isActive?"✓ Currently managing":"Switch to this org"}
@@ -1049,8 +1293,8 @@ function SuperAdminOrgs({notify, setActiveOrgId, setPage, activeOrgId}) {
       {!showAdd?(
         <button onClick={()=>setShowAdd(true)} style={{...S.btn,background:"transparent",border:`2px dashed ${C.g300}`,color:C.g700,padding:18}}>+ Add new organization</button>
       ):(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
-          <p style={{color:C.g800,fontWeight:800,fontSize:15,marginBottom:14}}>New organization</p>
+        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+          <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:14}}>New organization</p>
           <label style={S.label}>Name</label><input style={S.input} placeholder="Company name" value={form.name} onChange={e=>f("name",e.target.value)}/>
           <label style={S.label}>Code</label><input style={S.input} placeholder="e.g. ACME" maxLength={6} value={form.code} onChange={e=>f("code",e.target.value.toUpperCase())}/>
           <label style={S.label}>Plan</label>
@@ -1101,10 +1345,10 @@ function AdminHome({user, notify, activeOrgId, setPage}) {
   const quick=[["adm_staff","users","Staff","emerald"],["adm_att_table","list-checks","Attendance","sky"],["adm_reports","chart-column","Reports","violet"],["adm_daily","zap","Live board","amber"]];
   return(
     <div style={{padding:20}}>
-      <div style={{background:"linear-gradient(135deg,rgba(16,185,129,.5),rgba(14,165,233,.32) 60%,rgba(99,102,241,.35))",border:"1px solid rgba(255,255,255,.22)",borderRadius:26,padding:22,marginBottom:16,position:"relative",overflow:"hidden",boxShadow:"0 18px 44px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25)"}}>
-        <div style={{position:"absolute",top:-40,right:-30,width:160,height:160,background:"radial-gradient(circle,rgba(255,255,255,.28),transparent 70%)",borderRadius:"50%",animation:"floaty 6s ease-in-out infinite"}}/>
+      <div style={{background:"linear-gradient(135deg,#000,#04251c 62%,#065f46)",borderRadius:20,padding:22,marginBottom:16,position:"relative",overflow:"hidden",boxShadow:"0 10px 30px rgba(0,0,0,.18)"}}>
+        <div style={{position:"absolute",top:-40,right:-30,width:160,height:160,background:"radial-gradient(circle,rgba(255,255,255,.28),transparent 70%)",borderRadius:"50%",}}/>
         <p style={{color:"rgba(255,255,255,.75)",fontSize:12.5,fontWeight:600}}>{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</p>
-        <h2 style={{color:"#fff",fontSize:23,fontWeight:800,margin:"4px 0",fontFamily:"'Syne',sans-serif"}}>{greet}, {user.name?.split(" ")[0]}</h2>
+        <h2 style={{color:"#fff",fontSize:23,fontWeight:700,margin:"4px 0",fontFamily:"'Inter','Segoe UI',system-ui,sans-serif"}}>{greet}, {user.name?.split(" ")[0]}</h2>
         <p style={{color:"rgba(255,255,255,.75)",fontSize:13}}>{ROLE_CFG[user.role]?.label} · live attendance today</p>
       </div>
       {stats&&(
@@ -1118,11 +1362,11 @@ function AdminHome({user, notify, activeOrgId, setPage}) {
       )}
       <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
         {quick.map(([k,ic,l,t])=>{const c=TONES[t][0]; return(
-          <button key={k} onClick={()=>setPage&&setPage(k)} style={{background:C.card,border:"1px solid rgba(255,255,255,.12)",borderRadius:18,padding:"12px 4px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:7,color:"#cfe3d8",fontWeight:700,fontSize:11}}>
+          <button key={k} onClick={()=>setPage&&setPage(k)} style={{background:C.card,border:"1px solid #e2e8f0",borderRadius:18,padding:"12px 4px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:7,color:"#334155",fontWeight:700,fontSize:12}}>
             <span style={{width:36,height:36,borderRadius:12,background:`${c}22`,border:`1px solid ${c}55`,color:c,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}><Ic n={ic}/></span>{l}
           </button>);})}
       </div>
-      <h3 style={{color:"#f4fbf7",fontSize:15,fontWeight:800,marginBottom:12}}>Mark leave / penalty</h3>
+      <h3 style={{color:"#0f172a",fontSize:15,fontWeight:700,marginBottom:12}}>Mark leave / penalty</h3>
       <LeaveForm employees={employees} onSubmit={recordLeave}/>
     </div>
   );
@@ -1132,7 +1376,7 @@ function AdminHome({user, notify, activeOrgId, setPage}) {
 function LeaveForm({employees, onSubmit}) {
   const [empId,setEmpId]=useState(""), [type,setType]=useState("casual"), [dt,setDt]=useState(today()), [reason,setReason]=useState("");
   return(
-    <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+    <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
       <select style={S.select} value={empId} onChange={e=>setEmpId(e.target.value)}>
         <option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
       </select>
@@ -1205,7 +1449,7 @@ function AdminStaff({user, notify, activeOrgId}) {
   return(
     <div style={{padding:20}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-        <h2 style={{color:C.g800,fontSize:22,fontWeight:800}}>Staff</h2>
+        <h2 style={{color:C.g800,fontSize:22,fontWeight:700}}>Staff</h2>
         <button style={{...S.btn,width:"auto",padding:"8px 16px",fontSize:13}} onClick={()=>{setSelected(null);setTab("form");}}>+ Add</button>
       </div>
       <TabBar tabs={[["list","👥 List"],["form",selected?"✏️ Edit":"➕ Add"]]} active={tab} onChange={setTab}/>
@@ -1214,7 +1458,7 @@ function AdminStaff({user, notify, activeOrgId}) {
         <div>
           <div style={{display:"flex",background:C.g100,borderRadius:14,padding:4,marginBottom:12}}>
             {[["current","Current",cnt.current],["inactive","Inactive",cnt.inactive],["all","All",cnt.all]].map(([k,l,n])=>(
-              <button key={k} onClick={()=>{setView(k);setFilterStatus("all");}} style={{flex:1,border:"none",borderRadius:10,padding:"10px 6px",minHeight:44,cursor:"pointer",fontWeight:800,fontSize:13,background:view===k?C.h5:"transparent",color:view===k?"#04120a":C.gr500}}>{l} <span style={{opacity:.8}}>({n})</span></button>
+              <button key={k} onClick={()=>{setView(k);setFilterStatus("all");}} style={{flex:1,border:"none",borderRadius:10,padding:"10px 6px",minHeight:44,cursor:"pointer",fontWeight:700,fontSize:13,background:view===k?C.h5:"transparent",color:view===k?"#ffffff":C.gr500}}>{l} <span style={{opacity:.8}}>({n})</span></button>
             ))}
           </div>
           <input style={{...S.input,marginBottom:10}} placeholder="🔍 Search name or phone…" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -1229,14 +1473,14 @@ function AdminStaff({user, notify, activeOrgId}) {
           {list.map(e=>{
             const gone=isGone(e);
             const removed=e.is_active===false;
-            const sc=removed?{label:"Removed",color:"#f87171",bg:"rgba(239,68,68,.14)"}:(STATUS_CFG[e.status||"active"]||STATUS_CFG.active);
+            const sc=removed?{label:"Removed",color:"#b91c1c",bg:"rgba(239,68,68,.14)"}:(STATUS_CFG[e.status||"active"]||STATUS_CFG.active);
             return(
               <div key={e.id} style={{background:C.card,borderRadius:18,padding:16,marginBottom:10,border:`1px solid ${C.g200}`,borderLeft:`4px solid ${gone?sc.color:C.g500}`,opacity:gone?0.96:1}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8}}>
                   <div style={{minWidth:0}}>
                     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,flexWrap:"wrap"}}>
-                      <p style={{color:C.gr900,fontWeight:800,fontSize:15}}>{e.name}</p>
-                      <span style={{background:sc.bg,color:sc.color,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{sc.label}</span>
+                      <p style={{color:C.gr900,fontWeight:700,fontSize:15}}>{e.name}</p>
+                      <span style={{background:sc.bg,color:sc.color,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{sc.label}</span>
                     </div>
                     <p style={{color:C.gr500,fontSize:12}}>{e.designation} · {e.branch_name}</p>
                     <p style={{color:C.gr500,fontSize:12}}>📱 {e.phone} · {fmt(e.salary||0)}/mo{e.employee_code?` · ${e.employee_code}`:""}</p>
@@ -1247,7 +1491,7 @@ function AdminStaff({user, notify, activeOrgId}) {
                       </div>
                     )}
                   </div>
-                  <span style={{color:ROLE_CFG[e.role]?.color,fontSize:11,fontWeight:700,whiteSpace:"nowrap"}}>{ROLE_CFG[e.role]?.label}</span>
+                  <span style={{color:ROLE_CFG[e.role]?.color,fontSize:12,fontWeight:700,whiteSpace:"nowrap"}}>{ROLE_CFG[e.role]?.label}</span>
                 </div>
                 <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
                   <button style={{...S.outline,flex:1,padding:"8px",fontSize:12}} onClick={()=>{setSelected(e);setTab("form");}}>✏️ Edit</button>
@@ -1255,7 +1499,7 @@ function AdminStaff({user, notify, activeOrgId}) {
                   {gone&&canManage&&<button style={{...S.btn,flex:1,width:"auto",marginTop:0,padding:"8px 12px",fontSize:12,minHeight:44,whiteSpace:"nowrap"}} onClick={()=>reinstate(e)}>🔄 Reinstate</button>}
                   {!gone&&<StatusBtn emp={e} onChange={changeStatus}/>}
                   {!gone&&canManage&&(
-                    <button onClick={()=>deleteEmp(e)} style={{...S.outline,padding:"8px 12px",fontSize:12,borderColor:"#7f1d1d",color:"#f87171"}}>🗑</button>
+                    <button onClick={()=>deleteEmp(e)} style={{...S.outline,padding:"8px 12px",fontSize:12,borderColor:"#7f1d1d",color:"#b91c1c"}}>🗑</button>
                   )}
                 </div>
               </div>
@@ -1305,13 +1549,13 @@ function StaffHistory({emp, activeOrgId, onClose}) {
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.75)",display:"flex",alignItems:"flex-end",justifyContent:"center",zIndex:300}} onClick={onClose}>
       <div onClick={e=>e.stopPropagation()} style={{background:C.card,borderRadius:"24px 24px 0 0",padding:20,width:"100%",maxWidth:520,maxHeight:"88vh",overflowY:"auto",animation:"slideUp .3s ease",border:`1px solid ${C.g200}`}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
-          <div><p style={{color:C.gr900,fontWeight:800,fontSize:17}}>{emp.name}</p><p style={{color:C.gr500,fontSize:12}}>{emp.designation} · {emp.branch_name} · 📱 {emp.phone}</p></div>
+          <div><p style={{color:C.gr900,fontWeight:700,fontSize:17}}>{emp.name}</p><p style={{color:C.gr500,fontSize:12}}>{emp.designation} · {emp.branch_name} · 📱 {emp.phone}</p></div>
           <button onClick={onClose} style={S.iconBtn} aria-label="Close">✕</button>
         </div>
         <input style={S.input} type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
         <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:12}}>
-          {[["Present",present,"#4ade80"],["Late",late,"#fbbf24"],["Leaves",leaves.length,"#a78bfa"],["Hours",Math.floor(mins/60),"#60a5fa"]].map(([l,v,c])=>(
-            <div key={l} style={{background:C.g50,borderRadius:12,padding:"10px 6px",textAlign:"center"}}><p style={{color:c,fontSize:20,fontWeight:900}}>{v}</p><p style={{color:C.gr500,fontSize:11}}>{l}</p></div>
+          {[["Present",present,"#15803d"],["Late",late,"#b45309"],["Leaves",leaves.length,"#6d28d9"],["Hours",Math.floor(mins/60),"#1d4ed8"]].map(([l,v,c])=>(
+            <div key={l} style={{background:C.g50,borderRadius:12,padding:"10px 6px",textAlign:"center"}}><p style={{color:c,fontSize:20,fontWeight:700}}>{v}</p><p style={{color:C.gr500,fontSize:12}}>{l}</p></div>
           ))}
         </div>
         {rows===null&&<Spinner/>}
@@ -1320,7 +1564,7 @@ function StaffHistory({emp, activeOrgId, onClose}) {
           <div key={r.id||r.date+String(r.slot)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:`1px solid ${C.g200}`,fontSize:13}}>
             <span style={{color:C.gr900,fontWeight:700}}>{String(r.date).slice(5)}</span>
             <span style={{color:C.gr700}}>▶ {t5(r.check_in_time)} &nbsp; ⏹ {t5(r.check_out_time)}</span>
-            {r.is_late?<span style={{color:"#fbbf24",fontWeight:700,fontSize:12}}>Late {r.late_mins||""}m</span>:<span style={{color:"#4ade80",fontWeight:700,fontSize:12}}>On time</span>}
+            {r.is_late?<span style={{color:"#b45309",fontWeight:700,fontSize:12}}>Late {r.late_mins||""}m</span>:<span style={{color:"#15803d",fontWeight:700,fontSize:12}}>On time</span>}
           </div>
         ))}
         {leaves.length>0&&<div style={{marginTop:12}}>{leaves.map(l=>(<p key={l.id||l.date+l.type} style={{color:C.gr700,fontSize:12,padding:"4px 0"}}>🗓 {String(l.date).slice(0,10)} · {l.type}{l.reason?` — ${l.reason}`:""}</p>))}</div>}
@@ -1342,7 +1586,7 @@ function StatusBtn({emp, onChange}) {
         <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"flex-end",justifyContent:"center",zIndex:200}}>
           <div style={{background:C.card,borderRadius:"24px 24px 0 0",padding:24,width:"100%",maxWidth:480,animation:"slideUp .3s ease"}}>
             <div style={{display:"flex",justifyContent:"space-between",marginBottom:16}}>
-              <p style={{color:C.g800,fontWeight:800,fontSize:17}}>Status — {emp.name}</p>
+              <p style={{color:C.g800,fontWeight:700,fontSize:17}}>Status — {emp.name}</p>
               <button onClick={()=>setShow(false)} style={S.iconBtn}>✕</button>
             </div>
             <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:14}}>
@@ -1366,12 +1610,12 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
     role:emp?.role||"employee",designation:emp?.designation||"",salary:emp?.salary||"",
     default_shift_id:emp?.default_shift_id||"",manager_id:emp?.manager_id||"",
     date_of_joining:emp?.date_of_joining?String(emp.date_of_joining).split('T')[0]:today(),employee_code:emp?.employee_code||"",
-    job_category_id:emp?.job_category_id||"",
+    job_category_id:emp?.job_category_id||"",is_field:!!emp?.is_field,
   });
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   return(
-    <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
-      <p style={{color:C.g800,fontWeight:800,fontSize:16,marginBottom:14}}>{isEdit?"Edit Staff":"Add New Staff"}</p>
+    <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+      <p style={{color:C.g800,fontWeight:700,fontSize:16,marginBottom:14}}>{isEdit?"Edit Staff":"Add New Staff"}</p>
       {[["name","Full Name","text"],["phone","Phone Number","tel"],["designation","Designation","text"],["salary","Monthly Salary (₹)","number"],["employee_code","Employee Code","text"],["date_of_joining","Date of Joining","date"]].map(([k,ph,t])=>(
         <div key={k}><label style={S.label}>{ph}</label><input style={S.input} type={t} placeholder={ph} value={f[k]} onChange={e=>set(k,e.target.value)}/></div>
       ))}
@@ -1380,6 +1624,7 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
       <select style={S.select} value={f.branch_id} onChange={e=>set("branch_id",e.target.value)}>
         {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
+      <label style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0 14px",cursor:"pointer",color:"#334155",fontSize:14,fontWeight:600}}><input type="checkbox" checked={!!f.is_field} onChange={e=>set("is_field",e.target.checked)} style={{width:20,height:20,accentColor:"#047857"}}/>Field staff — checks in at the store, can check out from anywhere</label>
       <label style={S.label}>Role</label>
       <select style={S.select} value={f.role} onChange={e=>set("role",e.target.value)}>
         <option value="employee">Employee</option>
@@ -1412,7 +1657,7 @@ function AdminShifts({user, notify, activeOrgId}) {
   const [to,setTo]=useState(()=>{const d=new Date();d.setDate(d.getDate()+6);return d.toISOString().split("T")[0];});
   const [skipSun,setSkipSun]=useState(true), [pattern,setPattern]=useState("same");
   const [rotation,setRotation]=useState(["","","","","",""]);
-  const [tmName,setTmName]=useState(""), [tmStart,setTmStart]=useState("09:00"), [tmEnd,setTmEnd]=useState("18:00"), [tmBreak,setTmBreak]=useState(60), [tmColor,setTmColor]=useState("#60a5fa");
+  const [tmName,setTmName]=useState(""), [tmStart,setTmStart]=useState("09:00"), [tmEnd,setTmEnd]=useState("18:00"), [tmBreak,setTmBreak]=useState(60), [tmColor,setTmColor]=useState("#1d4ed8");
   const [loading,setLoading]=useState(true);
   const canEdit=["super_admin","org_admin","branch_admin"].includes(user.role);
 
@@ -1442,17 +1687,17 @@ function AdminShifts({user, notify, activeOrgId}) {
   if(loading) return <Spinner/>;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>Shifts</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Shifts</h2>
       <TabBar tabs={[["templates","📋 Templates"],["schedule","📅 Schedule"]]} active={tab} onChange={setTab}/>
       {tab==="templates"&&(
         <div>
-          {shifts.map(sh=><div key={sh.id} style={{background:C.card,borderRadius:16,padding:"14px 16px",marginBottom:10,display:"flex",justifyContent:"space-between",alignItems:"center",boxShadow:`0 2px 8px rgba(0,0,0,.28)`,borderLeft:`4px solid ${sh.color}`}}>
-            <div><p style={{color:C.gr900,fontWeight:800}}>{sh.name}</p><p style={{color:C.gr500,fontSize:13}}>{sh.start_time?.slice(0,5)}–{sh.end_time?.slice(0,5)} · {sh.break_mins}m break</p></div>
+          {shifts.map(sh=><div key={sh.id} style={{background:C.card,borderRadius:16,padding:"14px 16px",marginBottom:10,display:"flex",justifyContent:"space-between",alignItems:"center",boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${sh.color}`}}>
+            <div><p style={{color:C.gr900,fontWeight:700}}>{sh.name}</p><p style={{color:C.gr500,fontSize:13}}>{sh.start_time?.slice(0,5)}–{sh.end_time?.slice(0,5)} · {sh.break_mins}m break</p></div>
             <div style={{width:14,height:14,borderRadius:"50%",background:sh.color}}/>
           </div>)}
           {canEdit&&(
-            <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
-              <p style={{color:C.g800,fontWeight:800,marginBottom:12}}>Add shift template</p>
+            <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+              <p style={{color:C.g800,fontWeight:700,marginBottom:12}}>Add shift template</p>
               <input style={S.input} placeholder="Shift name" value={tmName} onChange={e=>setTmName(e.target.value)}/>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
                 <div><label style={S.label}>Start</label><input style={S.input} type="time" value={tmStart} onChange={e=>setTmStart(e.target.value)}/></div>
@@ -1460,7 +1705,7 @@ function AdminShifts({user, notify, activeOrgId}) {
               </div>
               <label style={S.label}>Break (mins)</label><input style={S.input} type="number" value={tmBreak} onChange={e=>setTmBreak(e.target.value)}/>
               <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
-                {["#f59e0b","#60a5fa","#8b5cf6","#a5b4fc","#10b981","#ef4444","#ec4899"].map(c=>(
+                {["#d97706","#1d4ed8","#6d28d9","#4338ca","#059669","#dc2626","#be185d"].map(c=>(
                   <button key={c} onClick={()=>setTmColor(c)} style={{width:28,height:28,borderRadius:"50%",background:c,border:tmColor===c?`3px solid ${C.g800}`:"3px solid transparent",cursor:"pointer"}}/>
                 ))}
               </div>
@@ -1470,7 +1715,7 @@ function AdminShifts({user, notify, activeOrgId}) {
         </div>
       )}
       {tab==="schedule"&&canEdit&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
           <label style={S.label}>Employee</label>
           <select style={S.select} value={selEmp} onChange={e=>setSelEmp(e.target.value)}>
             <option value="">Select employee</option>{filteredEmps.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
@@ -1537,10 +1782,10 @@ function AdminOverride({user, notify, activeOrgId}) {
   if(loading) return <Spinner/>;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:4}}>Shift Override</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>Shift Override</h2>
       <TabBar tabs={[["override","⚡ Override"],["requests",`🔄 Requests${requests.length>0?` (${requests.length})`:""}`]]} active={tab} onChange={setTab}/>
       {tab==="override"&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
           <label style={S.label}>Employee</label>
           <select style={S.select} value={selEmp} onChange={e=>setSelEmp(e.target.value)}>
             <option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
@@ -1560,10 +1805,10 @@ function AdminOverride({user, notify, activeOrgId}) {
         <div>
           {requests.length===0&&<Empty icon="✅" msg="No pending requests"/>}
           {requests.map(req=>(
-            <div key={req.id} style={{background:C.card,borderRadius:20,padding:18,marginBottom:14,boxShadow:`0 2px 10px rgba(0,0,0,.28)`,borderLeft:`4px solid ${C.amber}`}}>
+            <div key={req.id} style={{background:C.card,borderRadius:20,padding:18,marginBottom:14,boxShadow:`0 2px 10px rgba(15,23,42,.10)`,borderLeft:`4px solid ${C.amber}`}}>
               <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
-                <div><p style={{color:C.gr900,fontWeight:800}}>{req.employee_name}</p><p style={{color:C.gr500,fontSize:12}}>{req.designation}</p></div>
-                <span style={{background:"rgba(245,158,11,.10)",color:C.amber,fontSize:11,padding:"3px 10px",borderRadius:20,fontWeight:700}}>Pending</span>
+                <div><p style={{color:C.gr900,fontWeight:700}}>{req.employee_name}</p><p style={{color:C.gr500,fontSize:12}}>{req.designation}</p></div>
+                <span style={{background:"rgba(245,158,11,.10)",color:C.amber,fontSize:12,padding:"3px 10px",borderRadius:20,fontWeight:700}}>Pending</span>
               </div>
               <p style={{color:C.g800,fontWeight:700,marginBottom:6}}>📅 {fmtDF(req.date)}</p>
               <p style={{color:C.gr500,fontSize:13,marginBottom:4}}>Requested: {req.requested_shift_name} · {req.start_time?.slice(0,5)}–{req.end_time?.slice(0,5)}</p>
@@ -1599,16 +1844,16 @@ function AdminApprovals({user, notify, activeOrgId}) {
   if(loading) return <Spinner/>;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:4}}>Approvals</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>Approvals</h2>
       <div style={{background:C.g50,borderRadius:14,padding:14,marginBottom:16,borderLeft:`3px solid ${C.g500}`}}>
         <p style={{color:C.g700,fontSize:13,fontWeight:700}}>Your approval authority</p>
         <p style={{color:C.gr500,fontSize:12,marginTop:3}}>{hier[user.role]}</p>
       </div>
       {approvals.length===0&&<Empty icon="✅" msg="No pending approvals"/>}
       {approvals.map(a=>(
-        <div key={a.id} style={{background:C.card,borderRadius:20,padding:18,marginBottom:14,boxShadow:`0 2px 10px rgba(0,0,0,.28)`,borderLeft:`4px solid ${C.amber}`}}>
+        <div key={a.id} style={{background:C.card,borderRadius:20,padding:18,marginBottom:14,boxShadow:`0 2px 10px rgba(15,23,42,.10)`,borderLeft:`4px solid ${C.amber}`}}>
           <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
-            <div><p style={{color:C.gr900,fontWeight:800,fontSize:15}}>{a.employee_name}</p><p style={{color:C.gr500,fontSize:12}}>{a.designation}</p></div>
+            <div><p style={{color:C.gr900,fontWeight:700,fontSize:15}}>{a.employee_name}</p><p style={{color:C.gr500,fontSize:12}}>{a.designation}</p></div>
             <span style={{background:"rgba(245,158,11,.10)",color:C.amber,fontSize:12,padding:"4px 10px",borderRadius:20,fontWeight:700}}>⏱ {a.late_mins}m late</span>
           </div>
           {a.shift_name&&<p style={{color:C.gr500,fontSize:13,marginBottom:4}}>Shift: {a.shift_name}</p>}
@@ -1650,12 +1895,12 @@ function AdminQR({notify, activeOrgId}) {
     const html="<html><head><title>"+brName+" QR</title>"
       +"<style>body{display:flex;flex-direction:column;align-items:center;"
       +"justify-content:center;min-height:100vh;font-family:sans-serif;margin:0;padding:20px}"
-      +"h2{color:#166534}img{width:250px;height:250px}"
-      +"p{color:#6b7280;font-size:13px}</style></head><body>"
+      +"h2{color:#0f172a}img{width:250px;height:250px}"
+      +"p{color:#475569;font-size:13px}</style></head><body>"
       +"<h2>"+brName+"</h2>"
       +"<p>SmartAi Attendance — Scan to mark attendance</p>"
       +"<img src='"+imgData+"'/>"
-      +"<p style='color:#9ca3af;font-size:11px'>by 3SL Media Labs</p>"
+      +"<p style='color:#64748b;font-size:11px'>by 3SL Media Labs</p>"
       +"</body></html>";
     const w=window.open("","_blank");
     if(w){w.document.write(html);w.document.close();setTimeout(()=>{w.print();},500);}
@@ -1663,17 +1908,17 @@ function AdminQR({notify, activeOrgId}) {
 
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>Branch QR Codes</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Branch QR Codes</h2>
       <select style={{...S.select,marginBottom:16}} value={sel} onChange={e=>setSel(e.target.value)}>
         {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
       {br&&(
-        <div style={{background:C.card,borderRadius:24,padding:32,textAlign:"center",boxShadow:`0 4px 24px rgba(0,0,0,.28)`}}>
+        <div style={{background:C.card,borderRadius:24,padding:32,textAlign:"center",boxShadow:`0 4px 24px rgba(15,23,42,.10)`}}>
           <p style={{color:C.gr500,fontSize:13,marginBottom:20}}>📍 {br.address}</p>
           <div ref={qrRef} style={{display:"flex",justifyContent:"center",marginBottom:20}}>
             <QRCanvas data={JSON.stringify({branchId:br.id,token:"SMARTAI_V4",app:"3SL"})} size={220}/>
           </div>
-          <h3 style={{color:C.g800,fontSize:20,fontWeight:800}}>{br.name}</h3>
+          <h3 style={{color:C.g800,fontSize:20,fontWeight:700}}>{br.name}</h3>
           <p style={{color:C.g700,fontSize:13,marginTop:10}}>📍 {br.lat}, {br.lng} · ⭕ {br.radius}m geo-fence</p>
           <div style={{display:"flex",gap:10,marginTop:20,justifyContent:"center"}}>
             <button style={{...S.btn,width:"auto",padding:"10px 20px",background:C.h7}} onClick={downloadPNG}>⬇ Download PNG</button>
@@ -1706,12 +1951,12 @@ function DayStrip({y, m, byDate, leaveByDate, sundayOff}) {
         else if(lv){ tone=(lv.type==="unauthorized"||lv.type==="noshow")?"absent":"leave"; lab=lv.type==="half_day"?"H":lv.type==="casual"?"CL":lv.type==="sick"?"SL":lv.type==="unauthorized"?"UL":"NS"; }
         else if(ds>=t){ tone="future"; lab="·"; }
         else if(dow===0 && sundayOff){ tone="off"; lab="—"; }
-        const P={present:["#34d399","rgba(16,185,129,.30)"],late:["#fbbf24","rgba(245,158,11,.30)"],absent:["#fb7185","rgba(244,63,94,.28)"],leave:["#a78bfa","rgba(139,92,246,.30)"],future:["#587a69","rgba(255,255,255,.04)"],off:["#6f8f80","rgba(255,255,255,.06)"]}[tone];
+        const P={present:["#047857","rgba(16,185,129,.30)"],late:["#b45309","rgba(245,158,11,.30)"],absent:["#be123c","rgba(244,63,94,.28)"],leave:["#6d28d9","rgba(139,92,246,.30)"],future:["#94a3b8","#f1f5f9"],off:["#64748b","#f1f5f9"]}[tone];
         const tip=`${ds}${recs[0]?` · in ${hm(recs[0].check_in_time)} out ${hm(recs[recs.length-1].check_out_time)}`:""}`;
         return(
-          <div key={ds} title={tip} style={{background:`linear-gradient(160deg,${P[1]},rgba(255,255,255,.03))`,border:`1px solid ${P[0]}${tone==="future"||tone==="off"?"22":"66"}`,borderRadius:10,padding:"3px 0 4px",textAlign:"center",boxShadow:tone==="present"||tone==="late"?`0 0 12px ${P[0]}22`:"none"}}>
-            <div style={{color:"#9db3a8",fontSize:9,fontWeight:700,lineHeight:1.1}}>{d}<span style={{opacity:.6}}> {DOW[dow]}</span></div>
-            <div style={{color:P[0],fontSize:12,fontWeight:900,lineHeight:1.2}}>{lab}</div>
+          <div key={ds} title={tip} style={{background:`linear-gradient(160deg,${P[1]},#f1f5f9)`,border:`1px solid ${P[0]}${tone==="future"||tone==="off"?"22":"66"}`,borderRadius:10,padding:"3px 0 4px",textAlign:"center",boxShadow:tone==="present"||tone==="late"?`0 0 12px ${P[0]}22`:"none"}}>
+            <div style={{color:"#475569",fontSize:12,fontWeight:700,lineHeight:1.1}}>{d}<span style={{opacity:.6}}> {DOW[dow]}</span></div>
+            <div style={{color:P[0],fontSize:12,fontWeight:700,lineHeight:1.2}}>{lab}</div>
           </div>
         );
       })}
@@ -1779,23 +2024,23 @@ function AdminReports({user, notify, activeOrgId}) {
     const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`attendance-${y}-${pad(m)}.csv`; a.click();
   };
 
-  const field = {background:"rgba(3,14,9,.45)",border:"1.5px solid rgba(255,255,255,.14)",borderRadius:14,color:"#f4fbf7",padding:"11px 14px",fontSize:13.5,outline:"none"};
-  const Row = ({l,v,c,b}) => <div style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderTop:"1px solid rgba(255,255,255,.07)",fontSize:13}}><span style={{color:"#9db3a8"}}>{l}</span><span style={{color:c||"#f4fbf7",fontWeight:b?900:700}}>{v}</span></div>;
+  const field = {background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:14,color:"#0f172a",padding:"11px 14px",fontSize:13.5,outline:"none"};
+  const Row = ({l,v,c,b}) => <div style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderTop:"1px solid #f1f5f9",fontSize:13}}><span style={{color:"#475569"}}>{l}</span><span style={{color:c||"#0f172a",fontWeight:b?900:700}}>{v}</span></div>;
 
   return(
     <div style={{padding:20}}>
       <PageTitle icon="chart-column" title="Reports" sub={isBA?"Your branch staff · attendance & check-in/out":"Salary & attendance by month"}
-        right={<button onClick={exportCsv} disabled={!list.length} style={{display:"flex",alignItems:"center",gap:6,background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.16)",borderRadius:12,color:"#cfe3d8",padding:"9px 12px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}><Ic n="download" size={15}/>CSV</button>}/>
+        right={<button onClick={exportCsv} disabled={!list.length} style={{display:"flex",alignItems:"center",gap:6,background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:12,color:"#334155",padding:"9px 12px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}><Ic n="download" size={15}/>CSV</button>}/>
 
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",background:C.card,borderRadius:18,padding:"8px 10px",marginBottom:12}}>
-        <button aria-label="Previous month" onClick={()=>shift(-1)} style={{width:40,height:40,borderRadius:12,border:"none",background:"rgba(255,255,255,.08)",color:"#cfe3d8",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="chevron-left"/></button>
-        <div style={{textAlign:"center"}}><p style={{color:"#f4fbf7",fontWeight:800,fontSize:16,fontFamily:"'Syne',sans-serif"}}>{MONTHS[m-1]} {y}</p>{isNow&&<p style={{color:"#34d399",fontSize:11,fontWeight:700}}>Current month</p>}</div>
-        <button aria-label="Next month" onClick={()=>shift(1)} style={{width:40,height:40,borderRadius:12,border:"none",background:"rgba(255,255,255,.08)",color:"#cfe3d8",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="chevron-right"/></button>
+        <button aria-label="Previous month" onClick={()=>shift(-1)} style={{width:40,height:40,borderRadius:12,border:"none",background:"#f1f5f9",color:"#334155",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="chevron-left"/></button>
+        <div style={{textAlign:"center"}}><p style={{color:"#0f172a",fontWeight:700,fontSize:16,fontFamily:"'Inter','Segoe UI',system-ui,sans-serif"}}>{MONTHS[m-1]} {y}</p>{isNow&&<p style={{color:"#047857",fontSize:12,fontWeight:700}}>Current month</p>}</div>
+        <button aria-label="Next month" onClick={()=>shift(1)} style={{width:40,height:40,borderRadius:12,border:"none",background:"#f1f5f9",color:"#334155",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="chevron-right"/></button>
       </div>
 
       <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
         <div style={{position:"relative",flex:"2 1 160px"}}>
-          <span style={{position:"absolute",left:12,top:12,color:"#6f8f80",display:"flex"}}><Ic n="search" size={16}/></span>
+          <span style={{position:"absolute",left:12,top:12,color:"#64748b",display:"flex"}}><Ic n="search" size={16}/></span>
           <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search staff" style={{...field,width:"100%",paddingLeft:36}}/>
         </div>
         {!isBA&&<select value={branch} onChange={e=>setBranch(e.target.value)} style={{...field,flex:"1 1 130px"}}>
@@ -1809,8 +2054,8 @@ function AdminReports({user, notify, activeOrgId}) {
         <>
           {data?.inProgress&&(
             <div style={{display:"flex",gap:10,alignItems:"center",background:"rgba(56,189,248,.14)",border:"1px solid rgba(56,189,248,.4)",borderRadius:16,padding:"10px 14px",marginBottom:12}}>
-              <span style={{color:"#38bdf8",display:"flex"}}><Ic n="clock"/></span>
-              <p style={{color:"#bae6fd",fontSize:12.5,fontWeight:600}}>Month in progress — absences count only days that have passed. Figures update live.</p>
+              <span style={{color:"#0369a1",display:"flex"}}><Ic n="clock"/></span>
+              <p style={{color:"#0369a1",fontSize:12.5,fontWeight:600}}>Month in progress — absences count only days that have passed. Figures update live.</p>
             </div>
           )}
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
@@ -1834,22 +2079,22 @@ function AdminReports({user, notify, activeOrgId}) {
                 <button onClick={()=>setOpen(isOpen?null:e.id)} style={{width:"100%",background:"transparent",border:"none",cursor:"pointer",padding:14,display:"flex",alignItems:"center",gap:12,textAlign:"left",color:"inherit"}}>
                   <Avatar name={e.name}/>
                   <div style={{flex:1,minWidth:0}}>
-                    <p style={{color:"#f4fbf7",fontWeight:800,fontSize:15,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{e.name}</p>
-                    <p style={{color:"#9db3a8",fontSize:11.5}}>{e.designation||"Staff"} · {e.branch_name||"—"}</p>
+                    <p style={{color:"#0f172a",fontWeight:700,fontSize:15,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{e.name}</p>
+                    <p style={{color:"#475569",fontSize:12.5}}>{e.designation||"Staff"} · {e.branch_name||"—"}</p>
                     <div style={{display:"flex",gap:5,marginTop:6,flexWrap:"wrap"}}>
-                      {[["P",e.presentDays,"#34d399"],["A",e.absentDays,"#fb7185"],["L",e.lateDays,"#fbbf24"],["H",e.halfDays,"#a78bfa"]].map(([l,v,c])=>(
-                        <span key={l} style={{background:`${c}22`,border:`1px solid ${c}44`,color:c,fontSize:11,fontWeight:800,padding:"2px 8px",borderRadius:20}}>{l} {v||0}</span>))}
-                      <span style={{background:"rgba(56,189,248,.18)",border:"1px solid rgba(56,189,248,.4)",color:"#38bdf8",fontSize:11,fontWeight:800,padding:"2px 8px",borderRadius:20}}>{dur(myMins)}</span>
+                      {[["P",e.presentDays,"#047857"],["A",e.absentDays,"#be123c"],["L",e.lateDays,"#b45309"],["H",e.halfDays,"#6d28d9"]].map(([l,v,c])=>(
+                        <span key={l} style={{background:`${c}22`,border:`1px solid ${c}44`,color:c,fontSize:12,fontWeight:700,padding:"2px 8px",borderRadius:20}}>{l} {v||0}</span>))}
+                      <span style={{background:"rgba(56,189,248,.18)",border:"1px solid rgba(56,189,248,.4)",color:"#0369a1",fontSize:12,fontWeight:700,padding:"2px 8px",borderRadius:20}}>{dur(myMins)}</span>
                     </div>
                   </div>
                   {showSalary
-                    ? <div style={{textAlign:"right"}}><p style={{color:"#34d399",fontWeight:900,fontSize:17}}>{fmt(e.netEarned||0)}</p><p style={{color:"#9db3a8",fontSize:10.5}}>net pay</p></div>
-                    : <span style={{color:"#9db3a8",display:"flex",transform:isOpen?"rotate(180deg)":"none",transition:"transform .25s"}}><Ic n="chevron-down"/></span>}
+                    ? <div style={{textAlign:"right"}}><p style={{color:"#047857",fontWeight:700,fontSize:17}}>{fmt(e.netEarned||0)}</p><p style={{color:"#475569",fontSize:12}}>net pay</p></div>
+                    : <span style={{color:"#475569",display:"flex",transform:isOpen?"rotate(180deg)":"none",transition:"transform .25s"}}><Ic n="chevron-down"/></span>}
                 </button>
 
                 {(isOpen||showSalary&&isOpen)&&(
                   <div style={{padding:"0 14px 14px",animation:"fadeUp .35s ease"}}>
-                    <p style={{color:"#9db3a8",fontSize:11,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",margin:"4px 0 8px"}}>Day by day</p>
+                    <p style={{color:"#475569",fontSize:12,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",margin:"4px 0 8px"}}>Day by day</p>
                     <DayStrip y={y} m={m} byDate={byDate} leaveByDate={lvBy[e.id]||{}} sundayOff={!!e.sunday_off}/>
 
                     {showSalary&&(
@@ -1858,33 +2103,33 @@ function AdminReports({user, notify, activeOrgId}) {
                         <Row l="Daily rate (÷30)" v={fmt(e.dailyRate||0)}/>
                         <Row l="Present / Absent / Half" v={`${e.presentDays} / ${e.absentDays} / ${e.halfDays}`}/>
                         <Row l="Paid days" v={`${Number(e.paidDays||0).toFixed(1).replace(/\.0$/,"")} / 30`}/>
-                        <Row l="Gross earned" v={fmt(e.earnedGross||0)} c="#34d399"/>
-                        <Row l={`Late deductions (${e.lateDays})`} v={`-${fmt(e.lateDeductions||0)}`} c="#fb7185"/>
-                        <Row l={`No-show penalties (${e.noShows||0})`} v={`-${fmt(e.noShowDeductions||0)}`} c="#fb7185"/>
-                        <Row l="Salary advance" v={`-${fmt(e.advDeduction||0)}`} c="#fb7185"/>
+                        <Row l="Gross earned" v={fmt(e.earnedGross||0)} c="#047857"/>
+                        <Row l={`Late deductions (${e.lateDays})`} v={`-${fmt(e.lateDeductions||0)}`} c="#be123c"/>
+                        <Row l={`No-show penalties (${e.noShows||0})`} v={`-${fmt(e.noShowDeductions||0)}`} c="#be123c"/>
+                        <Row l="Salary advance" v={`-${fmt(e.advDeduction||0)}`} c="#be123c"/>
                         <Row l="Adjustments" v={`${e.adjBonus?`+${fmt(e.adjBonus)} `:""}${e.adjDeduction?`-${fmt(e.adjDeduction)}`:""}`||"—"}/>
-                        <Row l="Net pay" v={fmt(e.netEarned||0)} c="#5eead4" b/>
+                        <Row l="Net pay" v={fmt(e.netEarned||0)} c="#0f766e" b/>
                       </div>
                     )}
 
-                    <p style={{color:"#9db3a8",fontSize:11,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",margin:"16px 0 6px"}}>Check-in / check-out</p>
-                    {recs.length===0&&<p style={{color:"#6f8f80",fontSize:13,padding:"8px 0"}}>No attendance recorded this month.</p>}
+                    <p style={{color:"#475569",fontSize:12,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",margin:"16px 0 6px"}}>Check-in / check-out</p>
+                    {recs.length===0&&<p style={{color:"#64748b",fontSize:13,padding:"8px 0"}}>No attendance recorded this month.</p>}
                     {recs.map(([ds,rs])=>rs.map((r,i)=>{
                       const w=recMins(r);
                       return(
-                        <div key={ds+i} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderTop:"1px solid rgba(255,255,255,.07)"}}>
-                          <div style={{width:46,textAlign:"center"}}><p style={{color:"#f4fbf7",fontWeight:800,fontSize:15,lineHeight:1}}>{ds.slice(8)}</p><p style={{color:"#6f8f80",fontSize:10,fontWeight:700}}>{DOW[new Date(ds+"T12:00:00").getDay()]}{rs.length>1?` · S${r.slot||i+1}`:""}</p></div>
+                        <div key={ds+i} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderTop:"1px solid #f1f5f9"}}>
+                          <div style={{width:46,textAlign:"center"}}><p style={{color:"#0f172a",fontWeight:700,fontSize:15,lineHeight:1}}>{ds.slice(8)}</p><p style={{color:"#64748b",fontSize:12,fontWeight:700}}>{DOW[new Date(ds+"T12:00:00").getDay()]}{rs.length>1?` · S${r.slot||i+1}`:""}</p></div>
                           <div style={{flex:1,minWidth:0}}>
-                            <p style={{color:"#f4fbf7",fontSize:13.5,fontWeight:700}}>{hm(r.check_in_time)} <span style={{color:"#6f8f80"}}>→</span> {r.check_out_time?hm(r.check_out_time):<span style={{color:"#fbbf24"}}>no check-out</span>}</p>
+                            <p style={{color:"#0f172a",fontSize:13.5,fontWeight:700}}>{hm(r.check_in_time)} <span style={{color:"#64748b"}}>→</span> {r.check_out_time?hm(r.check_out_time):<span style={{color:"#b45309"}}>no check-out</span>}</p>
                             <div style={{display:"flex",gap:5,marginTop:3,flexWrap:"wrap"}}>
-                              {r.is_late&&<span style={{background:"rgba(245,158,11,.2)",color:"#fbbf24",fontSize:10,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Late {r.late_mins}m</span>}
-                              {r.is_early_checkout&&<span style={{background:"rgba(244,63,94,.2)",color:"#fb7185",fontSize:10,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Early {r.early_mins}m</span>}
-                              {r.is_auto_checkout&&<span style={{background:"rgba(139,92,246,.22)",color:"#a78bfa",fontSize:10,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Auto out</span>}
-                              {r.admin_edited&&<span style={{background:"rgba(255,255,255,.1)",color:"#cfe3d8",fontSize:10,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Edited</span>}
-                              {r.geo_verified===false&&<span style={{background:"rgba(255,255,255,.08)",color:"#9db3a8",fontSize:10,fontWeight:700,padding:"1px 7px",borderRadius:20}}>No GPS</span>}
+                              {r.is_late&&<span style={{background:"rgba(245,158,11,.2)",color:"#b45309",fontSize:12,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Late {r.late_mins}m</span>}
+                              {r.is_early_checkout&&<span style={{background:"rgba(244,63,94,.2)",color:"#be123c",fontSize:12,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Early {r.early_mins}m</span>}
+                              {r.is_auto_checkout&&<span style={{background:"rgba(139,92,246,.22)",color:"#6d28d9",fontSize:12,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Auto out</span>}
+                              {r.admin_edited&&<span style={{background:"#e2e8f0",color:"#334155",fontSize:12,fontWeight:700,padding:"1px 7px",borderRadius:20}}>Edited</span>}
+                              {r.geo_verified===false&&<span style={{background:"#f1f5f9",color:"#475569",fontSize:12,fontWeight:700,padding:"1px 7px",borderRadius:20}}>No GPS</span>}
                             </div>
                           </div>
-                          <span style={{color:r.check_out_time?"#38bdf8":"#6f8f80",fontWeight:800,fontSize:13}}>{dur(w)}</span>
+                          <span style={{color:r.check_out_time?"#0369a1":"#64748b",fontWeight:700,fontSize:13}}>{dur(w)}</span>
                         </div>
                       );
                     }))}
@@ -1915,9 +2160,9 @@ function AdminEditAtt({user, notify, activeOrgId}) {
   if(loading) return <Spinner/>;
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:4}}>Edit Attendance</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>Edit Attendance</h2>
       <p style={{color:C.gr500,fontSize:13,marginBottom:16}}>Mark or correct any employee attendance</p>
-      <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+      <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
         <label style={S.label}>Employee</label>
         <select style={S.select} value={selEmp} onChange={e=>setSelEmp(e.target.value)}>
           <option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
@@ -1961,13 +2206,13 @@ function AdminSettings({user, notify, activeOrgId}) {
   };
 
   if(loading||!settings) return <Spinner/>;
-  const fields=[["grace_period_mins","Grace period (mins)"],["late_deduction_per_occ","Late deduction (₹)"],["max_allowed_lates_per_month","Max lates/month"],["excess_late_penalty","Excess late penalty (₹)"],["unauth_leave_penalty","Unauth leave penalty (₹)"],["no_show_penalty","No-show penalty (₹)"],["casual_leave_per_month","Casual leave/month"],["working_days_per_month","Working days/month"],["geo_fence_radius_meters","Geo-fence radius (m)"]];
+  const fields=[["grace_period_mins","Grace period (mins)"],["late_deduction_per_occ","Late deduction (₹)"],["max_allowed_lates_per_month","Max lates/month"],["missed_checkout_penalty","Missed check-out penalty (₹)"],["excess_late_penalty","Excess late penalty (₹)"],["unauth_leave_penalty","Unauth leave penalty (₹)"],["no_show_penalty","No-show penalty (₹)"],["casual_leave_per_month","Casual leave/month"],["working_days_per_month","Working days/month"],["geo_fence_radius_meters","Geo-fence radius (m)"]];
   <><label style={S.label}>Early checkout flat penalty (₹)</label><input style={S.input} type="number" value={settings.early_checkout_flat_penalty || 50}
     onChange={e => setSettings(s => ({ ...s, early_checkout_flat_penalty: e.target.value }))} /><p style={{ color: C.gr500, fontSize: 12, marginBottom: 10 }}>Fixed penalty per early checkout + proportional hourly deduction auto-calculated from salary</p></>
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>Settings</h2>
-      <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Settings</h2>
+      <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
         {fields.map(([k,l])=>(
           <div key={k} style={{marginBottom:12}}>
             <label style={S.label}>{l}</label>
@@ -1976,20 +2221,20 @@ function AdminSettings({user, notify, activeOrgId}) {
         ))}
         {(user.role==="super_admin"||user.role==="org_admin")
           ?<button style={S.btn} onClick={saveSettings}>Save settings</button>
-          :<div style={{background:"rgba(245,158,11,.10)",border:"1px solid #fcd34d",borderRadius:12,padding:12,marginTop:8}}><p style={{color:"#fcd34d",fontSize:13,fontWeight:700}}>👁 View only — contact Org Admin to change settings</p></div>
+          :<div style={{background:"rgba(245,158,11,.10)",border:"1px solid #b45309",borderRadius:12,padding:12,marginTop:8}}><p style={{color:"#b45309",fontSize:13,fontWeight:700}}>👁 View only — contact Org Admin to change settings</p></div>
         }
       </div>
-      <h3 style={{color:C.g800,fontWeight:800,marginBottom:12}}>Branches</h3>
+      <h3 style={{color:C.g800,fontWeight:700,marginBottom:12}}>Branches</h3>
       {branches.map(b=>(
-        <div key={b.id} style={{background:C.card,borderRadius:16,padding:14,marginBottom:10,boxShadow:`0 2px 6px rgba(0,0,0,.28)`}}>
-          <p style={{color:C.gr900,fontWeight:800}}>{b.name}</p>
+        <div key={b.id} style={{background:C.card,borderRadius:16,padding:14,marginBottom:10,boxShadow:`0 2px 6px rgba(15,23,42,.10)`}}>
+          <p style={{color:C.gr900,fontWeight:700}}>{b.name}</p>
           <p style={{color:C.g600,fontSize:13}}>📍 {b.lat}, {b.lng} · ⭕ {b.radius}m</p>
           <p style={{color:C.gr500,fontSize:12}}>{b.address}</p>
         </div>
       ))}
       {(user.role==="super_admin"||user.role==="org_admin")&&(
-        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
-          <p style={{color:C.g800,fontWeight:800,marginBottom:12}}>Add branch</p>
+        <div style={{background:C.card,borderRadius:20,padding:20,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
+          <p style={{color:C.g800,fontWeight:700,marginBottom:12}}>Add branch</p>
           <input style={S.input} placeholder="Branch name *" value={brName} onChange={e=>setBrName(e.target.value)}/>
           <input style={S.input} placeholder="Address" value={brAddr} onChange={e=>setBrAddr(e.target.value)}/>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -2011,21 +2256,21 @@ function AdminSettings({user, notify, activeOrgId}) {
 // ── SHARED ─────────────────────────────────────────────────────────────────
 function TopBar({user, onLogout, orgId}) {
   return(
-    <div style={{background:"rgba(6,20,14,.58)",backdropFilter:"blur(24px) saturate(170%)",WebkitBackdropFilter:"blur(24px) saturate(170%)",padding:"11px 16px",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid rgba(255,255,255,.10)",position:"sticky",top:0,zIndex:10}}>
+    <div style={{background:"#000",backdropFilter:"blur(24px) saturate(170%)",WebkitBackdropFilter:"blur(24px) saturate(170%)",padding:"11px 16px",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid rgba(255,255,255,.10)",position:"sticky",top:0,zIndex:10}}>
       <div style={{display:"flex",alignItems:"center",gap:10}}>
-        <div style={{width:36,height:36,borderRadius:12,background:"linear-gradient(135deg,#34d399,#22d3ee)",display:"flex",alignItems:"center",justifyContent:"center",color:"#03130d",boxShadow:"0 6px 18px rgba(34,211,238,.35)",fontSize:18}}><Ic n="map-pin"/></div>
+        <div style={{width:36,height:36,borderRadius:12,background:"#059669",display:"flex",alignItems:"center",justifyContent:"center",color:"#ffffff",boxShadow:"0 6px 18px rgba(5,150,105,.35)",fontSize:18}}><Ic n="map-pin"/></div>
         <div>
-          <h1 style={{fontFamily:"'Syne',sans-serif",color:"#f4fbf7",fontSize:15.5,fontWeight:800,letterSpacing:"-0.3px",lineHeight:1.1}}>SmartAi Attendance</h1>
-          <p style={{color:"#8fb0a1",fontSize:9.5,fontWeight:600,letterSpacing:0.3}}>by 3SL Media Labs</p>
+          <h1 style={{fontFamily:"'Inter','Segoe UI',system-ui,sans-serif",color:"#f4fbf7",fontSize:15.5,fontWeight:700,letterSpacing:"-0.3px",lineHeight:1.1}}>SmartAi Attendance</h1>
+          <p style={{color:"#cbd5e1",fontSize:11,fontWeight:600,letterSpacing:0.3}}>by 3SL Media Labs</p>
         </div>
       </div>
       <div style={{display:"flex",alignItems:"center",gap:8}}>
         <div style={{textAlign:"right",lineHeight:1.2}}>
           <p style={{color:"#f4fbf7",fontSize:12.5,fontWeight:700}}>{user.name?.split(" ")[0]}</p>
-          <p style={{color:"#8fb0a1",fontSize:9,textTransform:"uppercase",letterSpacing:0.6}}>{ROLE_CFG[user.role]?.label}</p>
+          <p style={{color:"#cbd5e1",fontSize:11,textTransform:"uppercase",letterSpacing:0.6}}>{ROLE_CFG[user.role]?.label}</p>
         </div>
         <NotificationBell user={user}/>
-        <button onClick={onLogout} aria-label="Log out" style={{background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)",borderRadius:11,width:38,height:38,cursor:"pointer",color:"#a9c2b5",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}><Ic n="log-out"/></button>
+        <button onClick={onLogout} aria-label="Log out" style={{background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)",borderRadius:11,width:38,height:38,cursor:"pointer",color:"#d1d5db",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}><Ic n="log-out"/></button>
       </div>
     </div>
   );
@@ -2033,11 +2278,11 @@ function TopBar({user, onLogout, orgId}) {
 
 function BottomNav({items, page, setPage}) {
   return(
-    <div style={{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:12,width:"calc(100% - 24px)",maxWidth:456,background:"rgba(8,22,16,.66)",backdropFilter:"blur(26px) saturate(180%)",WebkitBackdropFilter:"blur(26px) saturate(180%)",border:"1px solid rgba(255,255,255,.16)",borderRadius:28,display:"flex",zIndex:20,padding:6,gap:4,overflowX:"auto",boxShadow:"0 16px 44px rgba(0,0,0,.55)"}}>
+    <div style={{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:12,width:"calc(100% - 24px)",maxWidth:456,background:"#000",backdropFilter:"blur(26px) saturate(180%)",WebkitBackdropFilter:"blur(26px) saturate(180%)",border:"1px solid rgba(255,255,255,.16)",borderRadius:28,display:"flex",zIndex:20,padding:6,gap:4,overflowX:"auto",boxShadow:"0 16px 44px rgba(0,0,0,.55)"}}>
       {items.map(({k,i,l})=>{const on=page===k; return(
-        <button key={k} onClick={()=>setPage(k)} style={{flex:1,minWidth:52,border:"none",borderRadius:22,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"9px 2px 8px",cursor:"pointer",background:on?"linear-gradient(135deg,#34d399,#22d3ee)":"transparent",color:on?"#03130d":"#a9c2b5",fontWeight:on?800:600}}>
+        <button key={k} onClick={()=>setPage(k)} style={{flex:1,minWidth:52,border:"none",borderRadius:22,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"9px 2px 8px",cursor:"pointer",background:on?"#059669":"transparent",color:on?"#ffffff":"#d1d5db",fontWeight:on?800:600}}>
           <span style={{fontSize:20,display:"flex"}}>{i}</span>
-          <span style={{fontSize:10,whiteSpace:"nowrap"}}>{l}</span>
+          <span style={{fontSize:11.5,whiteSpace:"nowrap"}}>{l}</span>
         </button>);})}
     </div>
   );
@@ -2045,9 +2290,9 @@ function BottomNav({items, page, setPage}) {
 
 function TabBar({tabs, active, onChange}) {
   return(
-    <div style={{background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.10)",borderRadius:16,display:"flex",padding:4,marginBottom:16,gap:4}}>
+    <div style={{background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:16,display:"flex",padding:4,marginBottom:16,gap:4}}>
       {tabs.map(([k,l])=>(
-        <button key={k} onClick={()=>onChange(k)} style={{flex:1,background:active===k?"linear-gradient(135deg,#34d399,#22d3ee)":"transparent",border:"none",borderRadius:12,padding:"9px 6px",minHeight:40,cursor:"pointer",color:active===k?"#03130d":"#a9c2b5",fontWeight:800,fontSize:13,boxShadow:active===k?"0 6px 16px rgba(34,211,238,.25)":"none"}}>{l}</button>
+        <button key={k} onClick={()=>onChange(k)} style={{flex:1,background:active===k?"linear-gradient(135deg,#047857,#0e7490)":"transparent",border:"none",borderRadius:12,padding:"9px 6px",minHeight:40,cursor:"pointer",color:active===k?"#ffffff":"#475569",fontWeight:700,fontSize:13,boxShadow:active===k?"0 6px 16px rgba(34,211,238,.25)":"none"}}>{l}</button>
       ))}
     </div>
   );
@@ -2128,18 +2373,18 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
   const getStatus = (empId, date) => {
     const leave = getLeave(empId, date);
     if (leave) {
-      const lc = { casual: { label:"CL", color:"#a78bfa", bg:"rgba(139,92,246,.16)" }, unauthorized: { label:"UL", color:"#f87171", bg:"rgba(239,68,68,.14)" }, noshow: { label:"NS", color:"#fb923c", bg:"rgba(234,88,12,.16)" } };
-      return { type: "leave", ...(lc[leave.type] || { label: "L", color: "#a78bfa", bg: "rgba(139,92,246,.16)" }) };
+      const lc = { casual: { label:"CL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, unauthorized: { label:"UL", color:"#b91c1c", bg:"rgba(239,68,68,.14)" }, noshow: { label:"NS", color:"#c2410c", bg:"rgba(234,88,12,.16)" } };
+      return { type: "leave", ...(lc[leave.type] || { label: "L", color: "#6d28d9", bg: "rgba(139,92,246,.16)" }) };
     }
     const recs = getRecs(empId, date);
     const rec = recs.find(r=>r.is_late) || recs[0];
     if (rec && rec.check_in_time) {
       return rec.is_late
-        ? { type: "late", label: "L", color: "#fbbf24", bg: "rgba(245,158,11,.26)", rec }
-        : { type: "present", label: "P", color: "#34d399", bg: "rgba(16,185,129,.26)", rec };
+        ? { type: "late", label: "L", color: "#b45309", bg: "rgba(245,158,11,.26)", rec }
+        : { type: "present", label: "P", color: "#047857", bg: "rgba(16,185,129,.26)", rec };
     }
-    if (date > today()) return { type: "future", label: "·", color: "#587a69", bg: "rgba(255,255,255,.04)" };
-    return { type: "absent", label: "A", color: "#fb7185", bg: "rgba(244,63,94,.26)" };
+    if (date > today()) return { type: "future", label: "·", color: "#94a3b8", bg: "#f1f5f9" };
+    return { type: "absent", label: "A", color: "#be123c", bg: "rgba(244,63,94,.26)" };
   };
 
   const openEdit = (empId, date, empName) => {
@@ -2216,19 +2461,19 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
 
       <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
         {view === "day"
-          ? <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 14, color: "#f4fbf7", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="date" value={selDate} onChange={e => setSelDate(e.target.value)} />
-          : <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 14, color: "#f4fbf7", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="month" value={selMonth} onChange={e => setSelMonth(e.target.value)} />
+          ? <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 14, color: "#0f172a", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="date" value={selDate} onChange={e => setSelDate(e.target.value)} />
+          : <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 14, color: "#0f172a", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="month" value={selMonth} onChange={e => setSelMonth(e.target.value)} />
         }
-        {user.role!=="branch_admin"&&<select style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 14, color: "#f4fbf7", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} value={selBranch} onChange={e => setSelBranch(e.target.value)}>
+        {user.role!=="branch_admin"&&<select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 14, color: "#0f172a", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} value={selBranch} onChange={e => setSelBranch(e.target.value)}>
           <option value="all">All branches</option>
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>}
       </div>
 
       <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
-        {[["P","Present","#34d399"],["L","Late","#fbbf24"],["A","Absent","#fb7185"],["CL","Casual","#a78bfa"],["UL","Unauth","#fb7185"],["NS","No show","#fb923c"]].map(([code,label,c])=>(
-          <span key={code} style={{ display:"flex",alignItems:"center",gap:5,fontSize:11.5,color:"#9db3a8",fontWeight:600 }}>
-            <span style={{ background:`${c}33`,border:`1px solid ${c}66`,color:c,fontSize:10.5,padding:"1px 7px",borderRadius:7,fontWeight:800 }}>{code}</span>{label}
+        {[["P","Present","#047857"],["L","Late","#b45309"],["A","Absent","#be123c"],["CL","Casual","#6d28d9"],["UL","Unauth","#be123c"],["NS","No show","#c2410c"]].map(([code,label,c])=>(
+          <span key={code} style={{ display:"flex",alignItems:"center",gap:5,fontSize:12.5,color:"#475569",fontWeight:600 }}>
+            <span style={{ background:`${c}33`,border:`1px solid ${c}66`,color:c,fontSize:12,padding:"1px 7px",borderRadius:7,fontWeight:700 }}>{code}</span>{label}
           </span>
         ))}
       </div>
@@ -2252,33 +2497,33 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                   <Avatar name={emp.name} size={38}/>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ color: "#f4fbf7", fontWeight: 800 }}>{emp.name}</p>
-                    <p style={{ color: "#9db3a8", fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
+                    <p style={{ color: "#0f172a", fontWeight:700 }}>{emp.name}</p>
+                    <p style={{ color: "#475569", fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
                     {recs.map((r,i)=>{
                       const w = r.worked_mins!=null ? Number(r.worked_mins) : (r.check_out_time ? Math.max(0,toM(r.check_out_time)-toM(r.check_in_time)) : null);
                       return(
-                        <p key={r.id||i} style={{ color: "#9db3a8", fontSize: 13, marginTop: 5 }}>
-                          {recs.length>1&&<span style={{color:"#6f8f80",fontWeight:800}}>S{r.slot||i+1} </span>}
-                          ▶ <strong style={{ color: "#34d399" }}>{String(r.check_in_time).slice(0,5)}</strong>
-                          &nbsp; ⏹ {r.check_out_time ? <strong style={{ color: "#a5b4fc" }}>{String(r.check_out_time).slice(0,5)}</strong> : <strong style={{color:"#fbbf24"}}>running</strong>}
+                        <p key={r.id||i} style={{ color: "#475569", fontSize: 13, marginTop: 5 }}>
+                          {recs.length>1&&<span style={{color:"#64748b",fontWeight:700}}>S{r.slot||i+1} </span>}
+                          ▶ <strong style={{ color: "#047857" }}>{String(r.check_in_time).slice(0,5)}</strong>
+                          &nbsp; ⏹ {r.check_out_time ? <strong style={{ color: "#4338ca" }}>{String(r.check_out_time).slice(0,5)}</strong> : <strong style={{color:"#b45309"}}>running</strong>}
                           {w!=null && <span> &nbsp; ⏱ {Math.floor(w / 60)}h {w % 60}m</span>}
-                          {r.is_late && <span style={{ color: "#fbbf24" }}> · {r.late_mins}m late</span>}
-                          {r.is_auto_checkout && <span style={{ color: "#a78bfa" }}> · auto out</span>}
+                          {r.is_late && <span style={{ color: "#b45309" }}> · {r.late_mins}m late</span>}
+                          {r.is_auto_checkout && <span style={{ color: "#6d28d9" }}> · auto out</span>}
                         </p>);
                     })}
-                    {rec?.admin_edited && <p style={{ color: "#a78bfa", fontSize: 11, marginTop: 2 }}>✏ Admin edited</p>}
-                    {rec?.notes && <p style={{ color: "#9db3a8", fontSize: 11 }}>{rec.notes}</p>}
+                    {rec?.admin_edited && <p style={{ color: "#6d28d9", fontSize:12, marginTop: 2 }}>✏ Admin edited</p>}
+                    {rec?.notes && <p style={{ color: "#475569", fontSize:12 }}>{rec.notes}</p>}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-                    <span style={{ background: st.bg, color: st.color, border: `1px solid ${st.color}55`, fontSize: 12.5, padding: "4px 12px", borderRadius: 20, fontWeight: 800 }}>{st.type === "absent" ? "Absent" : st.type === "present" ? "Present" : st.type === "late" ? `Late ${rec?.late_mins || ""}m` : st.type === "future" ? "Upcoming" : st.label}</span>
+                    <span style={{ background: st.bg, color: st.color, border: `1px solid ${st.color}55`, fontSize: 12.5, padding: "4px 12px", borderRadius: 20, fontWeight:700 }}>{st.type === "absent" ? "Absent" : st.type === "present" ? "Present" : st.type === "late" ? `Late ${rec?.late_mins || ""}m` : st.type === "future" ? "Upcoming" : st.label}</span>
                     <button onClick={() => openEdit(emp.id, selDate, emp.name)}
-                      style={{ background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10, color: "#cfe3d8", padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>✏️ Edit</button>
+                      style={{ background: "#f1f5f9", border: "1px solid #e2e8f0", borderRadius: 10, color: "#334155", padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>✏️ Edit</button>
                   </div>
                 </div>
               </div>
             );
           })}
-          {filteredEmps.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>👥</p><p style={{ color: "#9db3a8", fontSize: 15 }}>No employees found</p></div>}
+          {filteredEmps.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>👥</p><p style={{ color: "#475569", fontSize: 15 }}>No employees found</p></div>}
         </div>
       )}
 
@@ -2288,19 +2533,19 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
           <table style={{ borderCollapse: "separate", borderSpacing: 3, minWidth: "100%", fontSize: 12 }}>
             <thead>
               <tr>
-                <th style={{ color: "#9db3a8", padding: "8px 10px", textAlign: "left", position: "sticky", left: 0, zIndex: 2, minWidth: 130, background: "#0a1d14", borderRadius: 10, fontSize: 11, letterSpacing: .5, textTransform: "uppercase" }}>Employee</th>
+                <th style={{ color: "#475569", padding: "8px 10px", textAlign: "left", position: "sticky", left: 0, zIndex: 2, minWidth: 130, background: "#ffffff", borderRadius: 10, fontSize:12, letterSpacing: .5, textTransform: "uppercase" }}>Employee</th>
                 {getDaysInMonth().map(ds => {
                   const d = new Date(ds + "T12:00:00");
                   const isSun = d.getDay() === 0;
                   const isToday_ = ds === today();
                   return (
-                    <th key={ds} style={{ background: isToday_ ? "linear-gradient(135deg,#34d399,#22d3ee)" : "rgba(255,255,255,.07)", color: isToday_ ? "#03130d" : isSun ? "#fb7185" : "#cfe3d8", padding: "5px 2px", textAlign: "center", minWidth: 32, fontSize: 10, borderRadius: 9 }}>
-                      <div style={{ fontWeight: 800 }}>{pad(d.getDate())}</div>
+                    <th key={ds} style={{ background: isToday_ ? "linear-gradient(135deg,#047857,#0e7490)" : "#f1f5f9", color: isToday_ ? "#ffffff" : isSun ? "#be123c" : "#334155", padding: "5px 2px", textAlign: "center", minWidth: 32, fontSize:12, borderRadius: 9 }}>
+                      <div style={{ fontWeight:700 }}>{pad(d.getDate())}</div>
                       <div style={{ opacity: 0.7 }}>{["S","M","T","W","T","F","S"][d.getDay()]}</div>
                     </th>
                   );
                 })}
-                <th style={{ color: "#9db3a8", padding: "8px 10px", textAlign: "center", fontSize: 11, letterSpacing: .5, textTransform: "uppercase" }}>Total</th>
+                <th style={{ color: "#475569", padding: "8px 10px", textAlign: "center", fontSize:12, letterSpacing: .5, textTransform: "uppercase" }}>Total</th>
               </tr>
             </thead>
             <tbody>
@@ -2317,7 +2562,7 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
                   return (
                     <td key={ds} style={{ textAlign: "center" }}>
                       <button onClick={() => st.type !== "future" && openEdit(emp.id, ds, emp.name)} title={ds}
-                        style={{ width: 32, height: 32, background: dim ? "rgba(255,255,255,.04)" : `linear-gradient(160deg,${st.bg},rgba(255,255,255,.03))`, color: dim ? "#587a69" : st.color, border: dim ? "1px solid rgba(255,255,255,.05)" : `1px solid ${st.color}66`, borderRadius: 9, fontSize: 10.5, fontWeight: 800, cursor: st.type === "future" ? "default" : "pointer", boxShadow: (st.type==="present"||st.type==="late") ? `0 0 10px ${st.color}22` : "none" }}>
+                        style={{ width: 32, height: 32, background: dim ? "#f1f5f9" : `linear-gradient(160deg,${st.bg},#f1f5f9)`, color: dim ? "#94a3b8" : st.color, border: dim ? "1px solid #f1f5f9" : `1px solid ${st.color}66`, borderRadius: 9, fontSize:12, fontWeight:700, cursor: st.type === "future" ? "default" : "pointer", boxShadow: (st.type==="present"||st.type==="late") ? `0 0 10px ${st.color}22` : "none" }}>
                         {dim ? (isSun && st.type==="absent" ? "—" : "·") : st.label}
                       </button>
                     </td>
@@ -2325,16 +2570,16 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
                 });
                 return (
                   <tr key={emp.id}>
-                    <td style={{ padding: "6px 10px", fontWeight: 700, color: "#f4fbf7", position: "sticky", left: 0, background: "#0a1d14", zIndex: 1, borderRadius: 10 }}>
+                    <td style={{ padding: "6px 10px", fontWeight: 700, color: "#0f172a", position: "sticky", left: 0, background: "#ffffff", zIndex: 1, borderRadius: 10 }}>
                       <div style={{ whiteSpace: "nowrap" }}>{emp.name}</div>
-                      <div style={{ color: "#9db3a8", fontSize: 10, fontWeight: 500 }}>{emp.branch_name}</div>
+                      <div style={{ color: "#475569", fontSize:12, fontWeight: 500 }}>{emp.branch_name}</div>
                     </td>
                     {cells}
-                    <td style={{ padding: "4px 8px", fontSize: 11, whiteSpace: "nowrap" }}>
+                    <td style={{ padding: "4px 8px", fontSize:12, whiteSpace: "nowrap" }}>
                       <div style={{ display: "flex", gap: 4 }}>
-                        <span style={{ background: "rgba(16,185,129,.26)", color: "#34d399", borderRadius: 7, padding: "2px 6px", fontWeight: 800 }}>P {pCount}</span>
-                        <span style={{ background: "rgba(244,63,94,.26)", color: "#fb7185", borderRadius: 7, padding: "2px 6px", fontWeight: 800 }}>A {aCount}</span>
-                        <span style={{ background: "rgba(245,158,11,.26)", color: "#fbbf24", borderRadius: 7, padding: "2px 6px", fontWeight: 800 }}>L {lateCount}</span>
+                        <span style={{ background: "rgba(16,185,129,.26)", color: "#047857", borderRadius: 7, padding: "2px 6px", fontWeight:700 }}>P {pCount}</span>
+                        <span style={{ background: "rgba(244,63,94,.26)", color: "#be123c", borderRadius: 7, padding: "2px 6px", fontWeight:700 }}>A {aCount}</span>
+                        <span style={{ background: "rgba(245,158,11,.26)", color: "#b45309", borderRadius: 7, padding: "2px 6px", fontWeight:700 }}>L {lateCount}</span>
                       </div>
                     </td>
                   </tr>
@@ -2351,39 +2596,39 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
           <div style={{ background: C.card, borderRadius: "24px 24px 0 0", padding: 24, width: "100%", maxWidth: 480, animation: "slideUp .3s ease" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div>
-                <p style={{ color: "#a7f3d0", fontWeight: 800, fontSize: 17 }}>Edit Attendance</p>
-                <p style={{ color: "#9db3a8", fontSize: 13 }}>{editRec.name} · {fmtDF(editRec.date)}</p>
+                <p style={{ color: "#047857", fontWeight:700, fontSize: 17 }}>Edit Attendance</p>
+                <p style={{ color: "#475569", fontSize: 13 }}>{editRec.name} · {fmtDF(editRec.date)}</p>
               </div>
-              <button onClick={() => setEditRec(null)} style={{ background: "rgba(34,197,94,.14)", border: "none", borderRadius: 10, width: 36, height: 36, cursor: "pointer", color: "#4ade80", fontSize: 16 }}>✕</button>
+              <button onClick={() => setEditRec(null)} style={{ background: "rgba(34,197,94,.14)", border: "none", borderRadius: 10, width: 36, height: 36, cursor: "pointer", color: "#15803d", fontSize: 16 }}>✕</button>
             </div>
 
-            <div style={{ background: "rgba(3,14,9,.45)", borderRadius: 12, padding: 12, marginBottom: 14, fontSize: 13, color: "#9db3a8" }}>
-              Leave check-in and check-out empty to mark as <strong style={{ color: "#f87171" }}>Absent</strong>. Fill check-in to mark as <strong style={{ color: "#4ade80" }}>Present</strong>.
+            <div style={{ background: "#f8fafc", borderRadius: 12, padding: 12, marginBottom: 14, fontSize: 13, color: "#475569" }}>
+              Leave check-in and check-out empty to mark as <strong style={{ color: "#b91c1c" }}>Absent</strong>. Fill check-in to mark as <strong style={{ color: "#15803d" }}>Present</strong>.
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <div>
-                <label style={{ color: "#a7f3d0", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Check-in time</label>
-                <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%" }}
+                <label style={{ color: "#047857", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Check-in time</label>
+                <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%" }}
                   type="time" value={editForm.cin} onChange={e => setEditForm(f => ({ ...f, cin: e.target.value }))} />
               </div>
               <div>
-                <label style={{ color: "#a7f3d0", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Check-out time</label>
-                <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%" }}
+                <label style={{ color: "#047857", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Check-out time</label>
+                <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%" }}
                   type="time" value={editForm.cout} onChange={e => setEditForm(f => ({ ...f, cout: e.target.value }))} />
               </div>
             </div>
             {editForm.cin&&editForm.cout&&(toM(editForm.cout)-toM(editForm.cin)>0)&&<WorkedTime cin={editForm.cin} cout={editForm.cout}/>}
-            <label style={{ color: "#a7f3d0", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block", marginTop: 10 }}>Reason for edit</label>
-            <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 12 }}
+            <label style={{ color: "#047857", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block", marginTop: 10 }}>Reason for edit</label>
+            <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 12 }}
               placeholder="e.g. Employee forgot to scan" value={editForm.notes} onChange={e => setEditForm(f => ({ ...f, notes: e.target.value }))} />
             <div style={{ display: "flex", gap: 10 }}>
-              <button style={{ background: "linear-gradient(135deg,#15803d,#22c55e)", border: "none", borderRadius: 14, color: "#fff", padding: "14px 20px", fontSize: 15, fontWeight: 800, cursor: "pointer", flex: 1 }}
+              <button style={{ background: "linear-gradient(135deg,#15803d,#16a34a)", border: "none", borderRadius: 14, color: "#fff", padding: "14px 20px", fontSize: 15, fontWeight:700, cursor: "pointer", flex: 1 }}
                 onClick={saveEdit} disabled={saving}>
                 {saving ? "Saving…" : "Save changes"}
               </button>
               <button onClick={() => setEditRec(null)}
-                style={{ background: C.card, border: "1.5px solid #22c55e", borderRadius: 14, color: "#4ade80", padding: "14px 20px", fontSize: 14, fontWeight: 700, cursor: "pointer", flex: 1 }}>
+                style={{ background: C.card, border: "1.5px solid #16a34a", borderRadius: 14, color: "#15803d", padding: "14px 20px", fontSize: 14, fontWeight: 700, cursor: "pointer", flex: 1 }}>
                 Cancel
               </button>
             </div>
@@ -2416,17 +2661,17 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
   const [editForm, setEditForm] = useState({ type: "", reason: "", date: "" });
 
   const TYPE_CONFIG = {
-    casual:       { label: "Casual Leave",       color: "#60a5fa", bg: "rgba(59,130,246,.14)" },
-    half_day:     { label: "Half Day", color: "#a78bfa", bg: "rgba(139,92,246,.16)" },
-    unauthorized: { label: "Unauthorized Leave", color: "#f87171", bg: "rgba(239,68,68,.14)" },
-    noshow:       { label: "No Show",            color: "#fb923c", bg: "rgba(234,88,12,.16)" },
-    sick:         { label: "Sick Leave",         color: "#a78bfa", bg: "rgba(139,92,246,.16)" },
+    casual:       { label: "Casual Leave",       color: "#1d4ed8", bg: "rgba(59,130,246,.14)" },
+    half_day:     { label: "Half Day", color: "#6d28d9", bg: "rgba(139,92,246,.16)" },
+    unauthorized: { label: "Unauthorized Leave", color: "#b91c1c", bg: "rgba(239,68,68,.14)" },
+    noshow:       { label: "No Show",            color: "#c2410c", bg: "rgba(234,88,12,.16)" },
+    sick:         { label: "Sick Leave",         color: "#6d28d9", bg: "rgba(139,92,246,.16)" },
   };
 
   const ACTION_CONFIG = {
-    created: { label: "Created", color: "#4ade80", bg: "rgba(34,197,94,.14)" },
-    edited:  { label: "Edited",  color: "#fbbf24", bg: "rgba(245,158,11,.14)" },
-    deleted: { label: "Deleted", color: "#f87171", bg: "rgba(239,68,68,.14)" },
+    created: { label: "Created", color: "#15803d", bg: "rgba(34,197,94,.14)" },
+    edited:  { label: "Edited",  color: "#b45309", bg: "rgba(245,158,11,.14)" },
+    deleted: { label: "Deleted", color: "#b91c1c", bg: "rgba(239,68,68,.14)" },
   };
 
   const load = async () => {
@@ -2473,14 +2718,14 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
 
   return (
     <div style={{ padding: 20 }}>
-      <h2 style={{ color: "#a7f3d0", fontSize: 22, fontWeight: 800, marginBottom: 16 }}>Leave & Penalty History</h2>
+      <h2 style={{ color: "#047857", fontSize: 22, fontWeight:700, marginBottom: 16 }}>Leave & Penalty History</h2>
 
-      <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "11px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 12 }} type="month" value={selMonth} onChange={e => setSelMonth(e.target.value)} />
+      <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "11px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 12 }} type="month" value={selMonth} onChange={e => setSelMonth(e.target.value)} />
 
       {/* Summary */}
       <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
         {Object.entries(counts).map(([type, count]) => {
-          const tc = TYPE_CONFIG[type] || { label: type, color: "#9db3a8", bg: "rgba(255,255,255,.07)" };
+          const tc = TYPE_CONFIG[type] || { label: type, color: "#475569", bg: "#f1f5f9" };
           return <span key={type} style={{ background: tc.bg, color: tc.color, fontSize: 12, padding: "4px 12px", borderRadius: 20, fontWeight: 700 }}>{tc.label}: {count}</span>;
         })}
       </div>
@@ -2489,7 +2734,7 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
       <div style={{ background: "rgba(34,197,94,.14)", borderRadius: 14, display: "flex", padding: 4, marginBottom: 16 }}>
         {[["current", `📋 Current Leaves (${list.length})`], ["audit", `🕐 Audit Log (${audit.length})`]].map(([t, l]) => (
           <button key={t} onClick={() => setTab(t)}
-            style={{ flex: 1, background: tab === t ? C.card : "transparent", border: "none", borderRadius: 10, padding: "8px", cursor: "pointer", color: tab === t ? "#4ade80" : "#9db3a8", fontWeight: 700, fontSize: 13 }}>{l}</button>
+            style={{ flex: 1, background: tab === t ? C.card : "transparent", border: "none", borderRadius: 10, padding: "8px", cursor: "pointer", color: tab === t ? "#15803d" : "#475569", fontWeight: 700, fontSize: 13 }}>{l}</button>
         ))}
       </div>
 
@@ -2497,59 +2742,59 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
         <div>
           {/* Filters */}
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-            <select style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "10px 12px", fontSize: 12, outline: "none", flex: 1 }} value={selEmp} onChange={e => setSelEmp(e.target.value)}>
+            <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "10px 12px", fontSize: 12, outline: "none", flex: 1 }} value={selEmp} onChange={e => setSelEmp(e.target.value)}>
               <option value="all">All employees</option>
               {employees.filter(e => e.role === "employee").map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
-            <select style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "10px 12px", fontSize: 12, outline: "none", flex: 1 }} value={selType} onChange={e => setSelType(e.target.value)}>
+            <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "10px 12px", fontSize: 12, outline: "none", flex: 1 }} value={selType} onChange={e => setSelType(e.target.value)}>
               <option value="all">All types</option>
               {Object.entries(TYPE_CONFIG).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </div>
 
           {list.map(lv => {
-            const tc = TYPE_CONFIG[lv.type] || { label: lv.type, color: "#9db3a8", bg: "rgba(255,255,255,.07)" };
+            const tc = TYPE_CONFIG[lv.type] || { label: lv.type, color: "#475569", bg: "#f1f5f9" };
             return (
               <div key={lv.id} style={{ background: C.card, borderRadius: 16, padding: "14px 16px", marginBottom: 10, boxShadow: "0 2px 8px #00000066", borderLeft: `4px solid ${tc.color}` }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                      <p style={{ color: "#f3f6f4", fontWeight: 800 }}>{lv.employee_name}</p>
-                      <span style={{ background: tc.bg, color: tc.color, fontSize: 11, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>{tc.label}</span>
+                      <p style={{ color: "#0f172a", fontWeight:700 }}>{lv.employee_name}</p>
+                      <span style={{ background: tc.bg, color: tc.color, fontSize:12, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>{tc.label}</span>
                     </div>
-                    <p style={{ color: "#4ade80", fontWeight: 700, fontSize: 14 }}>📅 {fmtD(lv.date)}</p>
-                    {lv.reason && <p style={{ color: "#9db3a8", fontSize: 13, marginTop: 3 }}>💬 {lv.reason}</p>}
-                    {lv.recorded_by_name && <p style={{ color: "#9ca3af", fontSize: 11, marginTop: 4 }}>Recorded by {lv.recorded_by_name}</p>}
-                    {lv.created_at && <p style={{ color: "#9ca3af", fontSize: 11 }}>{new Date(lv.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
+                    <p style={{ color: "#15803d", fontWeight: 700, fontSize: 14 }}>📅 {fmtD(lv.date)}</p>
+                    {lv.reason && <p style={{ color: "#475569", fontSize: 13, marginTop: 3 }}>💬 {lv.reason}</p>}
+                    {lv.recorded_by_name && <p style={{ color: "#64748b", fontSize:12, marginTop: 4 }}>Recorded by {lv.recorded_by_name}</p>}
+                    {lv.created_at && <p style={{ color: "#64748b", fontSize:12 }}>{new Date(lv.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
                   </div>
                   <div style={{ display: "flex", gap: 6, marginLeft: 8 }}>
                     <button onClick={() => { setEditLeave(lv); setEditForm({ type: lv.type, reason: lv.reason || "", date: lv.date }); }}
-                      style={{ background: C.card, border: "1.5px solid #22c55e", borderRadius: 10, color: "#4ade80", padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>✏️</button>
+                      style={{ background: C.card, border: "1.5px solid #16a34a", borderRadius: 10, color: "#15803d", padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>✏️</button>
                     <button onClick={() => deleteLeave(lv)}
-                      style={{ background: C.card, border: "1.5px solid #ef4444", borderRadius: 10, color: "#ef4444", padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑</button>
+                      style={{ background: C.card, border: "1.5px solid #dc2626", borderRadius: 10, color: "#dc2626", padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑</button>
                   </div>
                 </div>
               </div>
             );
           })}
-          {list.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>📝</p><p style={{ color: "#9db3a8" }}>No leave records this month</p></div>}
+          {list.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>📝</p><p style={{ color: "#475569" }}>No leave records this month</p></div>}
         </div>
       )}
 
       {tab === "audit" && (
         <div>
-          {audit.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>🕐</p><p style={{ color: "#9db3a8" }}>No audit events this month</p></div>}
+          {audit.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>🕐</p><p style={{ color: "#475569" }}>No audit events this month</p></div>}
           {audit.map(a => {
-            const ac = ACTION_CONFIG[a.action] || { label: a.action, color: "#9db3a8", bg: "rgba(255,255,255,.07)" };
+            const ac = ACTION_CONFIG[a.action] || { label: a.action, color: "#475569", bg: "#f1f5f9" };
             const oldD = a.old_data ? (typeof a.old_data === "string" ? JSON.parse(a.old_data) : a.old_data) : null;
             const newD = a.new_data ? (typeof a.new_data === "string" ? JSON.parse(a.new_data) : a.new_data) : null;
-            const tc = TYPE_CONFIG[newD?.type || oldD?.type] || { label: newD?.type || oldD?.type, color: "#9db3a8" };
+            const tc = TYPE_CONFIG[newD?.type || oldD?.type] || { label: newD?.type || oldD?.type, color: "#475569" };
             return (
               <div key={a.id} style={{ background: C.card, borderRadius: 16, padding: "14px 16px", marginBottom: 10, boxShadow: "0 2px 8px #00000066", borderLeft: `4px solid ${ac.color}` }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                   <div>
-                    <p style={{ color: "#f3f6f4", fontWeight: 800 }}>{a.employee_name}</p>
-                    <p style={{ color: "#9ca3af", fontSize: 12 }}>
+                    <p style={{ color: "#0f172a", fontWeight:700 }}>{a.employee_name}</p>
+                    <p style={{ color: "#64748b", fontSize: 12 }}>
                       {a.changed_by_name && `by ${a.changed_by_name} · `}
                       {new Date(a.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                     </p>
@@ -2560,23 +2805,23 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
                 {oldD && newD && a.action === "edited" && (
                   <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                     <div style={{ flex: 1, background: "rgba(239,68,68,.14)", borderRadius: 10, padding: "8px 10px" }}>
-                      <p style={{ color: "#9ca3af", fontSize: 10, marginBottom: 2 }}>BEFORE</p>
-                      <p style={{ color: "#f87171", fontSize: 13, fontWeight: 700 }}>{TYPE_CONFIG[oldD.type]?.label || oldD.type}</p>
-                      <p style={{ color: "#9ca3af", fontSize: 12 }}>{fmtD(oldD.date)} {oldD.reason && `· ${oldD.reason}`}</p>
+                      <p style={{ color: "#64748b", fontSize:12, marginBottom: 2 }}>BEFORE</p>
+                      <p style={{ color: "#b91c1c", fontSize: 13, fontWeight: 700 }}>{TYPE_CONFIG[oldD.type]?.label || oldD.type}</p>
+                      <p style={{ color: "#64748b", fontSize: 12 }}>{fmtD(oldD.date)} {oldD.reason && `· ${oldD.reason}`}</p>
                     </div>
                     <span style={{ alignSelf: "center", fontSize: 18 }}>→</span>
                     <div style={{ flex: 1, background: "rgba(34,197,94,.14)", borderRadius: 10, padding: "8px 10px" }}>
-                      <p style={{ color: "#9ca3af", fontSize: 10, marginBottom: 2 }}>AFTER</p>
-                      <p style={{ color: "#4ade80", fontSize: 13, fontWeight: 700 }}>{TYPE_CONFIG[newD.type]?.label || newD.type}</p>
-                      <p style={{ color: "#9ca3af", fontSize: 12 }}>{fmtD(newD.date)} {newD.reason && `· ${newD.reason}`}</p>
+                      <p style={{ color: "#64748b", fontSize:12, marginBottom: 2 }}>AFTER</p>
+                      <p style={{ color: "#15803d", fontSize: 13, fontWeight: 700 }}>{TYPE_CONFIG[newD.type]?.label || newD.type}</p>
+                      <p style={{ color: "#64748b", fontSize: 12 }}>{fmtD(newD.date)} {newD.reason && `· ${newD.reason}`}</p>
                     </div>
                   </div>
                 )}
                 {a.action === "created" && newD && (
-                  <p style={{ color: "#9db3a8", fontSize: 13 }}>{TYPE_CONFIG[newD.type]?.label} on {fmtD(newD.date)}{newD.reason && ` · ${newD.reason}`}</p>
+                  <p style={{ color: "#475569", fontSize: 13 }}>{TYPE_CONFIG[newD.type]?.label} on {fmtD(newD.date)}{newD.reason && ` · ${newD.reason}`}</p>
                 )}
                 {a.action === "deleted" && oldD && (
-                  <p style={{ color: "#9db3a8", fontSize: 13, textDecoration: "line-through" }}>{TYPE_CONFIG[oldD.type]?.label} on {fmtD(oldD.date)}{oldD.reason && ` · ${oldD.reason}`}</p>
+                  <p style={{ color: "#475569", fontSize: 13, textDecoration: "line-through" }}>{TYPE_CONFIG[oldD.type]?.label} on {fmtD(oldD.date)}{oldD.reason && ` · ${oldD.reason}`}</p>
                 )}
               </div>
             );
@@ -2590,22 +2835,22 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
           <div style={{ background: C.card, borderRadius: "24px 24px 0 0", padding: 24, width: "100%", maxWidth: 480, animation: "slideUp .3s ease" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
-                <p style={{ color: "#a7f3d0", fontWeight: 800, fontSize: 17 }}>Edit Leave</p>
-                <p style={{ color: "#9db3a8", fontSize: 13 }}>{editLeave.employee_name}</p>
+                <p style={{ color: "#047857", fontWeight:700, fontSize: 17 }}>Edit Leave</p>
+                <p style={{ color: "#475569", fontSize: 13 }}>{editLeave.employee_name}</p>
               </div>
-              <button onClick={() => setEditLeave(null)} style={{ background: "rgba(34,197,94,.14)", border: "none", borderRadius: 10, width: 36, height: 36, cursor: "pointer", color: "#4ade80", fontSize: 16 }}>✕</button>
+              <button onClick={() => setEditLeave(null)} style={{ background: "rgba(34,197,94,.14)", border: "none", borderRadius: 10, width: 36, height: 36, cursor: "pointer", color: "#15803d", fontSize: 16 }}>✕</button>
             </div>
-            <label style={{ color: "#a7f3d0", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Leave type</label>
-            <select style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 10 }} value={editForm.type} onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}>
+            <label style={{ color: "#047857", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Leave type</label>
+            <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 10 }} value={editForm.type} onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}>
               {Object.entries(TYPE_CONFIG).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
-            <label style={{ color: "#a7f3d0", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Date</label>
-            <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 10 }} type="date" value={editForm.date} onChange={e => setEditForm(f => ({ ...f, date: e.target.value }))} />
-            <label style={{ color: "#a7f3d0", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Reason</label>
-            <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 12 }} placeholder="Reason" value={editForm.reason} onChange={e => setEditForm(f => ({ ...f, reason: e.target.value }))} />
+            <label style={{ color: "#047857", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Date</label>
+            <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 10 }} type="date" value={editForm.date} onChange={e => setEditForm(f => ({ ...f, date: e.target.value }))} />
+            <label style={{ color: "#047857", fontSize: 13, fontWeight: 600, marginBottom: 6, display: "block" }}>Reason</label>
+            <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "12px 14px", fontSize: 14, outline: "none", width: "100%", marginBottom: 12 }} placeholder="Reason" value={editForm.reason} onChange={e => setEditForm(f => ({ ...f, reason: e.target.value }))} />
             <div style={{ display: "flex", gap: 10 }}>
-              <button style={{ background: "linear-gradient(135deg,#15803d,#22c55e)", border: "none", borderRadius: 14, color: "#fff", padding: "14px 20px", fontSize: 15, fontWeight: 800, cursor: "pointer", flex: 1 }} onClick={saveEdit}>Save changes</button>
-              <button onClick={() => setEditLeave(null)} style={{ background: C.card, border: "1.5px solid #22c55e", borderRadius: 14, color: "#4ade80", padding: "14px 20px", fontSize: 14, fontWeight: 700, cursor: "pointer", flex: 1 }}>Cancel</button>
+              <button style={{ background: "linear-gradient(135deg,#15803d,#16a34a)", border: "none", borderRadius: 14, color: "#fff", padding: "14px 20px", fontSize: 15, fontWeight:700, cursor: "pointer", flex: 1 }} onClick={saveEdit}>Save changes</button>
+              <button onClick={() => setEditLeave(null)} style={{ background: C.card, border: "1.5px solid #16a34a", borderRadius: 14, color: "#15803d", padding: "14px 20px", fontSize: 14, fontWeight: 700, cursor: "pointer", flex: 1 }}>Cancel</button>
             </div>
           </div>
         </div>
@@ -2667,17 +2912,17 @@ function AdminDailyBoard({ notify, activeOrgId }) {
 
   const currentList = { present, late, absent, leave: onLeave }[tab] || [];
 
-  const statusColor = { present: "#4ade80", late: "#fbbf24", absent: "#f87171", leave: "#a78bfa" };
+  const statusColor = { present: "#15803d", late: "#b45309", absent: "#b91c1c", leave: "#6d28d9" };
 
   if (loading) return <Spinner />;
 
   return (
     <div style={{ padding: 20 }}>
-      <h2 style={{ color: "#a7f3d0", fontSize: 22, fontWeight: 800, marginBottom: 16 }}>Daily Board</h2>
+      <h2 style={{ color: "#047857", fontSize: 22, fontWeight:700, marginBottom: 16 }}>Daily Board</h2>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <input style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="date" value={date} onChange={e => setDate(e.target.value)} />
-        <select style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#f3f6f4", padding: "11px 12px", fontSize: 13, outline: "none", flex: 1 }} value={selBranch} onChange={e => setSelBranch(e.target.value)}>
+        <input style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "11px 14px", fontSize: 14, outline: "none", flex: 1 }} type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "11px 12px", fontSize: 13, outline: "none", flex: 1 }} value={selBranch} onChange={e => setSelBranch(e.target.value)}>
           <option value="all">All branches</option>
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
@@ -2685,10 +2930,10 @@ function AdminDailyBoard({ notify, activeOrgId }) {
 
       {/* Summary */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
-        {[["Present", present.length, "#4ade80"], ["Late", late.length, "#fbbf24"], ["Absent", absent.length, "#f87171"], ["Leave", onLeave.length, "#a78bfa"]].map(([l, v, c]) => (
+        {[["Present", present.length, "#15803d"], ["Late", late.length, "#b45309"], ["Absent", absent.length, "#b91c1c"], ["Leave", onLeave.length, "#6d28d9"]].map(([l, v, c]) => (
           <div key={l} onClick={() => setTab(l.toLowerCase())} style={{ background: C.card, borderRadius: 14, padding: "12px 8px", textAlign: "center", boxShadow: "0 2px 8px #00000066", cursor: "pointer", outline: tab === l.toLowerCase() ? `2px solid ${c}` : "none" }}>
-            <p style={{ color: c, fontSize: 22, fontWeight: 900 }}>{v}</p>
-            <p style={{ color: "#9db3a8", fontSize: 11 }}>{l}</p>
+            <p style={{ color: c, fontSize: 22, fontWeight:700 }}>{v}</p>
+            <p style={{ color: "#475569", fontSize:12 }}>{l}</p>
           </div>
         ))}
       </div>
@@ -2697,30 +2942,30 @@ function AdminDailyBoard({ notify, activeOrgId }) {
       <div style={{ display: "flex", gap: 6, marginBottom: 16, overflowX: "auto" }}>
         {[["present", `✅ Present (${present.length})`], ["late", `⚠ Late (${late.length})`], ["absent", `❌ Absent (${absent.length})`], ["leave", `🌿 Leave (${onLeave.length})`]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            style={{ background: tab === k ? "#16a34a" : "rgba(34,197,94,.14)", border: "none", borderRadius: 20, padding: "7px 14px", cursor: "pointer", color: tab === k ? "#fff" : "#9db3a8", fontWeight: 700, fontSize: 12, whiteSpace: "nowrap" }}>{l}</button>
+            style={{ background: tab === k ? "#16a34a" : "rgba(34,197,94,.14)", border: "none", borderRadius: 20, padding: "7px 14px", cursor: "pointer", color: tab === k ? "#fff" : "#475569", fontWeight: 700, fontSize: 12, whiteSpace: "nowrap" }}>{l}</button>
         ))}
       </div>
 
-      <button onClick={load} style={{ background: "rgba(3,14,9,.45)", border: "1.5px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#4ade80", padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", marginBottom: 14 }}>🔄 Refresh</button>
+      <button onClick={load} style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#15803d", padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", marginBottom: 14 }}>🔄 Refresh</button>
 
       {currentList.map(emp => {
         const es = getEmpStatus(emp);
-        const sc = statusColor[es.status] || "#9db3a8";
+        const sc = statusColor[es.status] || "#475569";
         return (
           <div key={emp.id} style={{ background: C.card, borderRadius: 16, padding: "14px 16px", marginBottom: 10, boxShadow: "0 2px 8px #00000066", borderLeft: `4px solid ${sc}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div style={{ flex: 1 }}>
-                <p style={{ color: "#f3f6f4", fontWeight: 800 }}>{emp.name}</p>
-                <p style={{ color: "#9db3a8", fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
+                <p style={{ color: "#0f172a", fontWeight:700 }}>{emp.name}</p>
+                <p style={{ color: "#475569", fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
                 {(es.status === "present" || es.status === "late") && (
-                  <p style={{ color: "#9db3a8", fontSize: 13, marginTop: 4 }}>
-                    ▶ <strong style={{ color: "#4ade80" }}>{es.cin}</strong>
-                    {es.cout && <> ⏹ <strong style={{ color: "#a5b4fc" }}>{es.cout}</strong></>}
+                  <p style={{ color: "#475569", fontSize: 13, marginTop: 4 }}>
+                    ▶ <strong style={{ color: "#15803d" }}>{es.cin}</strong>
+                    {es.cout && <> ⏹ <strong style={{ color: "#4338ca" }}>{es.cout}</strong></>}
                     {es.workedMins != null && <span> · ⏱ {Math.floor(es.workedMins / 60)}h {es.workedMins % 60}m</span>}
-                    {es.status === "late" && <span style={{ color: "#fbbf24" }}> · {es.lateMins}m late</span>}
+                    {es.status === "late" && <span style={{ color: "#b45309" }}> · {es.lateMins}m late</span>}
                   </p>
                 )}
-                {es.status === "leave" && <p style={{ color: "#a78bfa", fontSize: 12, marginTop: 3 }}>{es.type}{es.reason ? ` · ${es.reason}` : ""}</p>}
+                {es.status === "leave" && <p style={{ color: "#6d28d9", fontSize: 12, marginTop: 3 }}>{es.type}{es.reason ? ` · ${es.reason}` : ""}</p>}
               </div>
               <span style={{ background: `${sc}18`, color: sc, fontSize: 12, padding: "4px 12px", borderRadius: 20, fontWeight: 700 }}>
                 {es.status === "present" ? "Present" : es.status === "late" ? `Late ${es.lateMins}m` : es.status === "absent" ? "Absent" : es.type || "Leave"}
@@ -2729,7 +2974,7 @@ function AdminDailyBoard({ notify, activeOrgId }) {
           </div>
         );
       })}
-      {currentList.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>✅</p><p style={{ color: "#9db3a8" }}>No employees in {tab} category</p></div>}
+      {currentList.length === 0 && <div style={{ textAlign: "center", padding: "50px 20px" }}><p style={{ fontSize: 42, marginBottom: 12 }}>✅</p><p style={{ color: "#475569" }}>No employees in {tab} category</p></div>}
     </div>
   );
 }
@@ -2781,12 +3026,12 @@ function EmpAdvances({ user, notify }) {
   };
 
   const STATUS_COLORS = {
-    pending:    { color: "#fbbf24", bg: "rgba(245,158,11,.14)", label: "Pending" },
-    approved:   { color: "#4ade80", bg: "rgba(34,197,94,.14)", label: "Approved" },
-    rejected:   { color: "#f87171", bg: "rgba(239,68,68,.14)", label: "Rejected" },
-    paid:       { color: "#a78bfa", bg: "rgba(139,92,246,.16)", label: "Paid" },
-    recovering: { color: "#60a5fa", bg: "rgba(59,130,246,.14)", label: "Recovering" },
-    recovered:  { color: "#9db3a8", bg: "rgba(255,255,255,.07)", label: "Recovered" },
+    pending:    { color: "#b45309", bg: "rgba(245,158,11,.14)", label: "Pending" },
+    approved:   { color: "#15803d", bg: "rgba(34,197,94,.14)", label: "Approved" },
+    rejected:   { color: "#b91c1c", bg: "rgba(239,68,68,.14)", label: "Rejected" },
+    paid:       { color: "#6d28d9", bg: "rgba(139,92,246,.16)", label: "Paid" },
+    recovering: { color: "#1d4ed8", bg: "rgba(59,130,246,.14)", label: "Recovering" },
+    recovered:  { color: "#475569", bg: "#f1f5f9", label: "Recovered" },
   };
 
   const totalPending = advances.filter(a => ["approved","paid","recovering"].includes(a.status))
@@ -2796,11 +3041,11 @@ function EmpAdvances({ user, notify }) {
 
   return (
     <div style={{ padding: 20 }}>
-      <h2 style={{ color: C.g800, fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Salary Advances</h2>
+      <h2 style={{ color: C.g800, fontSize: 22, fontWeight:700, marginBottom: 4 }}>Salary Advances</h2>
 
       {/* Policy notice */}
-      <div style={{ background: "rgba(245,158,11,.10)", border: "1px solid #fcd34d", borderRadius: 14, padding: 14, marginBottom: 16 }}>
-        <p style={{ color: "#fcd34d", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>📋 Advance Policy</p>
+      <div style={{ background: "rgba(245,158,11,.10)", border: "1px solid #b45309", borderRadius: 14, padding: 14, marginBottom: 16 }}>
+        <p style={{ color: "#b45309", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>📋 Advance Policy</p>
         <p style={{ color: "#78350f", fontSize: 12, lineHeight: 1.6 }}>
           • Requests must be made <strong>{noticeDays} days in advance</strong><br />
           • Maximum advance: <strong>{fmt(maxAmount)}</strong><br />
@@ -2813,7 +3058,7 @@ function EmpAdvances({ user, notify }) {
       {totalPending > 0 && (
         <div style={{ background: `linear-gradient(135deg,${C.h8},${C.h6})`, borderRadius: 18, padding: 18, marginBottom: 16 }}>
           <p style={{ color: "rgba(255,255,255,0.65)", fontSize: 12 }}>Outstanding advance balance</p>
-          <p style={{ color: C.white, fontSize: 28, fontWeight: 900 }}>{fmt(totalPending)}</p>
+          <p style={{ color: C.white, fontSize: 28, fontWeight:700 }}>{fmt(totalPending)}</p>
           <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>Being recovered from your salary</p>
         </div>
       )}
@@ -2825,8 +3070,8 @@ function EmpAdvances({ user, notify }) {
 
       {/* Request form */}
       {showForm && (
-        <div style={{ background: C.card, borderRadius: 20, padding: 20, marginBottom: 16, boxShadow: `0 2px 12px rgba(0,0,0,.28)` }}>
-          <p style={{ color: C.g800, fontWeight: 800, fontSize: 15, marginBottom: 14 }}>New advance request</p>
+        <div style={{ background: C.card, borderRadius: 20, padding: 20, marginBottom: 16, boxShadow: `0 2px 12px rgba(15,23,42,.10)` }}>
+          <p style={{ color: C.g800, fontWeight:700, fontSize: 15, marginBottom: 14 }}>New advance request</p>
 
           <label style={S.label}>Amount needed (₹)</label>
           <input style={S.input} type="number" placeholder={`Max ${fmt(maxAmount)}`} value={form.amount} onChange={e => f("amount", e.target.value)} />
@@ -2839,7 +3084,7 @@ function EmpAdvances({ user, notify }) {
 
           {isWithinNotice && (
             <div style={{ background: "rgba(239,68,68,.14)", borderRadius: 12, padding: 12, marginBottom: 12 }}>
-              <p style={{ color: "#f87171", fontWeight: 700, fontSize: 13 }}>
+              <p style={{ color: "#b91c1c", fontWeight: 700, fontSize: 13 }}>
                 ⚠ This date is within {noticeDays} days. Mark as emergency if urgent.
               </p>
             </div>
@@ -2859,20 +3104,20 @@ function EmpAdvances({ user, notify }) {
       )}
 
       {/* Advance history */}
-      <h3 style={{ color: C.g800, fontWeight: 800, fontSize: 15, marginBottom: 12 }}>My advance history</h3>
+      <h3 style={{ color: C.g800, fontWeight:700, fontSize: 15, marginBottom: 12 }}>My advance history</h3>
       {advances.map(adv => {
         const sc = STATUS_COLORS[adv.status] || STATUS_COLORS.pending;
         const balance = Number(adv.amount) - Number(adv.recovered_amount || 0);
         return (
-          <div key={adv.id} style={{ background: C.card, borderRadius: 18, padding: 16, marginBottom: 12, boxShadow: `0 2px 8px rgba(0,0,0,.28)`, borderLeft: `4px solid ${sc.color}` }}>
+          <div key={adv.id} style={{ background: C.card, borderRadius: 18, padding: 16, marginBottom: 12, boxShadow: `0 2px 8px rgba(15,23,42,.10)`, borderLeft: `4px solid ${sc.color}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
               <div>
-                <p style={{ color: C.gr900, fontWeight: 800, fontSize: 16 }}>{fmt(adv.amount)}</p>
+                <p style={{ color: C.gr900, fontWeight:700, fontSize: 16 }}>{fmt(adv.amount)}</p>
                 <p style={{ color: C.gr500, fontSize: 12 }}>Requested {fmtD(adv.requested_date)}</p>
               </div>
               <div style={{ display: "flex", gap: 6, flexDirection: "column", alignItems: "flex-end" }}>
                 <span style={{ background: sc.bg, color: sc.color, fontSize: 12, padding: "3px 10px", borderRadius: 20, fontWeight: 700 }}>{sc.label}</span>
-                {adv.is_emergency && <span style={{ background: "rgba(239,68,68,.14)", color: "#f87171", fontSize: 10, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>🚨 Emergency</span>}
+                {adv.is_emergency && <span style={{ background: "rgba(239,68,68,.14)", color: "#b91c1c", fontSize:12, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>🚨 Emergency</span>}
               </div>
             </div>
             <p style={{ color: C.gr700, fontSize: 13, marginBottom: 4 }}>💬 {adv.reason}</p>
@@ -2919,12 +3164,12 @@ function AdminAdvances({ user, notify, activeOrgId }) {
   const BANKS = ["Cash", "SBI", "HDFC", "ICICI", "Axis", "Kotak", "Bank of Baroda", "Canara Bank", "PNB", "Other"];
 
   const STATUS_COLORS = {
-    pending:    { color: "#fbbf24", bg: "rgba(245,158,11,.14)", label: "Pending" },
-    approved:   { color: "#4ade80", bg: "rgba(34,197,94,.14)", label: "Approved" },
-    rejected:   { color: "#f87171", bg: "rgba(239,68,68,.14)", label: "Rejected" },
-    paid:       { color: "#a78bfa", bg: "rgba(139,92,246,.16)", label: "Paid" },
-    recovering: { color: "#60a5fa", bg: "rgba(59,130,246,.14)", label: "Recovering" },
-    recovered:  { color: "#9db3a8", bg: "rgba(255,255,255,.07)", label: "Recovered" },
+    pending:    { color: "#b45309", bg: "rgba(245,158,11,.14)", label: "Pending" },
+    approved:   { color: "#15803d", bg: "rgba(34,197,94,.14)", label: "Approved" },
+    rejected:   { color: "#b91c1c", bg: "rgba(239,68,68,.14)", label: "Rejected" },
+    paid:       { color: "#6d28d9", bg: "rgba(139,92,246,.16)", label: "Paid" },
+    recovering: { color: "#1d4ed8", bg: "rgba(59,130,246,.14)", label: "Recovering" },
+    recovered:  { color: "#475569", bg: "#f1f5f9", label: "Recovered" },
   };
 
   const load = async () => {
@@ -2989,7 +3234,7 @@ function AdminAdvances({ user, notify, activeOrgId }) {
   return (
     <div style={{ padding: 20 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <h2 style={{ color: C.g800, fontSize: 22, fontWeight: 800 }}>Salary Advances</h2>
+        <h2 style={{ color: C.g800, fontSize: 22, fontWeight:700 }}>Salary Advances</h2>
         <button onClick={() => setShowManual(!showManual)}
           style={{ ...S.btn, width: "auto", padding: "8px 14px", fontSize: 12, background: showManual ? C.gr500 : C.violet }}>
           {showManual ? "Cancel" : "+ Record Payment"}
@@ -2999,11 +3244,11 @@ function AdminAdvances({ user, notify, activeOrgId }) {
       {/* Summary */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
         <div style={{ background: C.amber + "20", border: `1px solid ${C.amber}`, borderRadius: 16, padding: 14 }}>
-          <p style={{ color: C.amber, fontWeight: 900, fontSize: 22 }}>{pendingCount}</p>
+          <p style={{ color: C.amber, fontWeight:700, fontSize: 22 }}>{pendingCount}</p>
           <p style={{ color: C.gr500, fontSize: 12 }}>Pending approval</p>
         </div>
         <div style={{ background: C.red + "15", border: `1px solid ${C.red}`, borderRadius: 16, padding: 14 }}>
-          <p style={{ color: C.red, fontWeight: 900, fontSize: 18 }}>{fmt(totalOutstanding)}</p>
+          <p style={{ color: C.red, fontWeight:700, fontSize: 18 }}>{fmt(totalOutstanding)}</p>
           <p style={{ color: C.gr500, fontSize: 12 }}>Total outstanding</p>
         </div>
       </div>
@@ -3011,7 +3256,7 @@ function AdminAdvances({ user, notify, activeOrgId }) {
       {/* Manual payment recording */}
       {showManual && (
         <div style={{ background: "rgba(139,92,246,.16)", border: `1px solid ${C.violet}`, borderRadius: 20, padding: 20, marginBottom: 16 }}>
-          <p style={{ color: C.violet, fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Record a cash/bank payment given</p>
+          <p style={{ color: C.violet, fontWeight:700, fontSize: 15, marginBottom: 4 }}>Record a cash/bank payment given</p>
           <p style={{ color: "#7c3aed99", fontSize: 12, marginBottom: 14 }}>Use this when you gave money directly without a prior request</p>
 
           <label style={S.label}>Employee</label>
@@ -3060,18 +3305,18 @@ function AdminAdvances({ user, notify, activeOrgId }) {
         const balance = Number(adv.amount) - Number(adv.recovered_amount || 0);
         const empName = employees.find(e => e.id === adv.employee_id)?.name || adv.employee_name || "—";
         return (
-          <div key={adv.id} style={{ background: C.card, borderRadius: 18, padding: 16, marginBottom: 14, boxShadow: `0 2px 10px rgba(0,0,0,.28)`, borderLeft: `4px solid ${sc.color}` }}>
+          <div key={adv.id} style={{ background: C.card, borderRadius: 18, padding: 16, marginBottom: 14, boxShadow: `0 2px 10px rgba(15,23,42,.10)`, borderLeft: `4px solid ${sc.color}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <p style={{ color: C.gr900, fontWeight: 800, fontSize: 15 }}>{empName}</p>
-                  {adv.is_emergency && <span style={{ background: "rgba(239,68,68,.14)", color: C.red, fontSize: 10, padding: "2px 7px", borderRadius: 20, fontWeight: 700 }}>🚨 Emergency</span>}
+                  <p style={{ color: C.gr900, fontWeight:700, fontSize: 15 }}>{empName}</p>
+                  {adv.is_emergency && <span style={{ background: "rgba(239,68,68,.14)", color: C.red, fontSize:12, padding: "2px 7px", borderRadius: 20, fontWeight: 700 }}>🚨 Emergency</span>}
                 </div>
                 <p style={{ color: C.gr500, fontSize: 12 }}>Requested {fmtD(adv.requested_date)}</p>
               </div>
               <div style={{ textAlign: "right" }}>
-                <p style={{ color: C.gr900, fontWeight: 900, fontSize: 18 }}>{fmt(adv.amount)}</p>
-                <span style={{ background: sc.bg, color: sc.color, fontSize: 11, padding: "2px 9px", borderRadius: 20, fontWeight: 700 }}>{sc.label}</span>
+                <p style={{ color: C.gr900, fontWeight:700, fontSize: 18 }}>{fmt(adv.amount)}</p>
+                <span style={{ background: sc.bg, color: sc.color, fontSize:12, padding: "2px 9px", borderRadius: 20, fontWeight: 700 }}>{sc.label}</span>
               </div>
             </div>
 
@@ -3124,7 +3369,7 @@ function AdminAdvances({ user, notify, activeOrgId }) {
           <div style={{ background: C.card, borderRadius: "24px 24px 0 0", padding: 24, width: "100%", maxWidth: 480, animation: "slideUp .3s ease" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
-                <p style={{ color: C.g800, fontWeight: 800, fontSize: 17 }}>Record Payment</p>
+                <p style={{ color: C.g800, fontWeight:700, fontSize: 17 }}>Record Payment</p>
                 <p style={{ color: C.gr500, fontSize: 13 }}>{fmt(payModal.amount)} advance</p>
               </div>
               <button onClick={() => setPayModal(null)} style={S.iconBtn}>✕</button>
@@ -3157,7 +3402,7 @@ function AdminAdvances({ user, notify, activeOrgId }) {
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 300 }}>
           <div style={{ background: C.card, borderRadius: "24px 24px 0 0", padding: 24, width: "100%", maxWidth: 480, animation: "slideUp .3s ease" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
-              <p style={{ color: C.g800, fontWeight: 800, fontSize: 17 }}>Reject advance</p>
+              <p style={{ color: C.g800, fontWeight:700, fontSize: 17 }}>Reject advance</p>
               <button onClick={() => setRejectModal(null)} style={S.iconBtn}>✕</button>
             </div>
             <label style={S.label}>Reason for rejection</label>
@@ -3218,14 +3463,14 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
   };
 
   const DAY_STYLES = {
-    present:      { bg: "rgba(34,197,94,.14)", color: "#4ade80", border: "rgba(255,255,255,.14)", label: "P" },
-    late:         { bg: "rgba(245,158,11,.14)", color: "#fbbf24", border: "#fcd34d", label: "L" },
-    absent:       { bg: "rgba(239,68,68,.14)", color: "#f87171", border: "#fca5a5", label: "A" },
-    casual:       { bg: "rgba(139,92,246,.16)", color: "#a78bfa", border: "#c4b5fd", label: "CL" },
-    unauthorized: { bg: "rgba(239,68,68,.14)", color: "#f87171", border: "#fca5a5", label: "UL" },
-    leave:        { bg: "rgba(255,255,255,.07)", color: "#9db3a8", border: "#d1d5db", label: "L" },
-    sunday:       { bg: "rgba(255,255,255,.05)", color: "#d1d5db", border: "#e5e7eb", label: "—" },
-    future:       { bg: "#fff", color: "#d1d5db", border: "rgba(255,255,255,.07)", label: "" },
+    present:      { bg: "rgba(34,197,94,.14)", color: "#15803d", border: "#e2e8f0", label: "P" },
+    late:         { bg: "rgba(245,158,11,.14)", color: "#b45309", border: "#b45309", label: "L" },
+    absent:       { bg: "rgba(239,68,68,.14)", color: "#b91c1c", border: "#b91c1c", label: "A" },
+    casual:       { bg: "rgba(139,92,246,.16)", color: "#6d28d9", border: "#6d28d9", label: "CL" },
+    unauthorized: { bg: "rgba(239,68,68,.14)", color: "#b91c1c", border: "#b91c1c", label: "UL" },
+    leave:        { bg: "#f1f5f9", color: "#475569", border: "#cbd5e1", label: "L" },
+    sunday:       { bg: "#f1f5f9", color: "#cbd5e1", border: "#e2e8f0", label: "—" },
+    future:       { bg: "#fff", color: "#cbd5e1", border: "#f1f5f9", label: "" },
   };
 
   // Summary counts
@@ -3242,7 +3487,7 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
 
   return (
     <div style={{ padding: 20 }}>
-      <h2 style={{ color: C.g800, fontSize: 22, fontWeight: 800, marginBottom: 16 }}>Attendance Calendar</h2>
+      <h2 style={{ color: C.g800, fontSize: 22, fontWeight:700, marginBottom: 16 }}>Attendance Calendar</h2>
 
       <input style={{ ...S.input, marginBottom: 10 }} type="month" value={selMonth} onChange={e => setSelMonth(e.target.value)} />
 
@@ -3256,7 +3501,7 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
       {/* Legend */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
         {Object.entries(DAY_STYLES).filter(([k]) => !["future"].includes(k)).map(([k, v]) => (
-          <span key={k} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: C.gr500 }}>
+          <span key={k} style={{ display: "flex", alignItems: "center", gap: 4, fontSize:12, color: C.gr500 }}>
             <span style={{ width: 14, height: 14, background: v.bg, border: `1px solid ${v.border}`, borderRadius: 3, display: "inline-block" }} />{v.label === "P" ? "Present" : v.label === "L" && k === "late" ? "Late" : v.label === "A" ? "Absent" : v.label === "CL" ? "Casual" : v.label === "UL" ? "Unauth" : v.label === "—" ? "Sunday" : "Leave"}
           </span>
         ))}
@@ -3264,14 +3509,14 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
 
       {/* Summary row */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8, marginBottom: 16 }}>
-        {[["Present", (counts.present || 0) + (counts.late || 0), "#4ade80"],
-          ["Late", counts.late || 0, "#fbbf24"],
-          ["Absent", counts.absent || 0, "#f87171"],
-          ["Leave", (counts.casual || 0) + (counts.unauthorized || 0) + (counts.leave || 0), "#a78bfa"]
+        {[["Present", (counts.present || 0) + (counts.late || 0), "#15803d"],
+          ["Late", counts.late || 0, "#b45309"],
+          ["Absent", counts.absent || 0, "#b91c1c"],
+          ["Leave", (counts.casual || 0) + (counts.unauthorized || 0) + (counts.leave || 0), "#6d28d9"]
         ].map(([l, v, c]) => (
-          <div key={l} style={{ background: C.card, borderRadius: 12, padding: "10px 6px", textAlign: "center", boxShadow: `0 2px 6px rgba(0,0,0,.28)` }}>
-            <p style={{ color: c, fontSize: 20, fontWeight: 900 }}>{v}</p>
-            <p style={{ color: C.gr500, fontSize: 10 }}>{l}</p>
+          <div key={l} style={{ background: C.card, borderRadius: 12, padding: "10px 6px", textAlign: "center", boxShadow: `0 2px 6px rgba(15,23,42,.10)` }}>
+            <p style={{ color: c, fontSize: 20, fontWeight:700 }}>{v}</p>
+            <p style={{ color: C.gr500, fontSize:12 }}>{l}</p>
           </div>
         ))}
       </div>
@@ -3280,14 +3525,14 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
       {(!selEmp && isAdmin) ? (
         <div style={{ textAlign: "center", padding: "40px 20px", color: C.gr500 }}>Select an employee to view their calendar</div>
       ) : loading ? <Spinner /> : (
-        <div style={{ background: C.card, borderRadius: 20, padding: 16, boxShadow: `0 2px 12px rgba(0,0,0,.28)` }}>
-          <p style={{ color: C.g800, fontWeight: 800, marginBottom: 12, textAlign: "center" }}>
+        <div style={{ background: C.card, borderRadius: 20, padding: 16, boxShadow: `0 2px 12px rgba(15,23,42,.10)` }}>
+          <p style={{ color: C.g800, fontWeight:700, marginBottom: 12, textAlign: "center" }}>
             {empName} — {new Date(y, m - 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
           </p>
           {/* Day headers */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3, marginBottom: 4 }}>
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-              <div key={d} style={{ textAlign: "center", fontSize: 10, color: d === "Sun" ? C.red : C.gr500, fontWeight: 700, padding: "4px 0" }}>{d}</div>
+              <div key={d} style={{ textAlign: "center", fontSize:12, color: d === "Sun" ? C.red : C.gr500, fontWeight: 700, padding: "4px 0" }}>{d}</div>
             ))}
           </div>
           {/* Calendar cells */}
@@ -3302,8 +3547,8 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
               return (
                 <div key={day} title={rec ? `In: ${String(rec.check_in_time || "").slice(0, 5)} Out: ${String(rec.check_out_time || "").slice(0, 5)}` : ""}
                   style={{ background: ds.bg, border: `1.5px solid ${isToday ? C.g600 : ds.border}`, borderRadius: 8, padding: "6px 2px", textAlign: "center", cursor: rec ? "pointer" : "default", position: "relative" }}>
-                  <div style={{ fontSize: 11, color: C.gr500, marginBottom: 2 }}>{day}</div>
-                  <div style={{ fontSize: 9, color: ds.color, fontWeight: 700 }}>{ds.label}</div>
+                  <div style={{ fontSize:12, color: C.gr500, marginBottom: 2 }}>{day}</div>
+                  <div style={{ fontSize:12, color: ds.color, fontWeight: 700 }}>{ds.label}</div>
                   {isToday && <div style={{ position: "absolute", top: 2, right: 2, width: 5, height: 5, background: C.h6, borderRadius: "50%" }} />}
                 </div>
               );
@@ -3346,16 +3591,16 @@ function HierarchyTable({ user, notify, activeOrgId }) {
 
   return (
     <div style={{ padding: 20 }}>
-      <h2 style={{ color: C.g800, fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Reporting Hierarchy</h2>
+      <h2 style={{ color: C.g800, fontSize: 22, fontWeight:700, marginBottom: 4 }}>Reporting Hierarchy</h2>
       <p style={{ color: C.gr500, fontSize: 13, marginBottom: 16 }}>Who reports to whom — used for leave and advance approvals</p>
 
       {/* Approval flow info */}
       <div style={{ background: C.g50, borderRadius: 16, padding: 16, marginBottom: 20, border: `1px solid ${C.g200}` }}>
-        <p style={{ color: C.g800, fontWeight: 800, marginBottom: 8 }}>Approval flow</p>
+        <p style={{ color: C.g800, fontWeight:700, marginBottom: 8 }}>Approval flow</p>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {[["Leave requests", "Branch Admin"], ["Advance requests", "Org Admin"], ["Emergency advances", "Super Admin / Org Admin"]].map(([type, approver]) => (
             <div key={type} style={{ background: C.card, borderRadius: 10, padding: "8px 12px", border: `1px solid ${C.g200}` }}>
-              <p style={{ color: C.gr500, fontSize: 10 }}>{type}</p>
+              <p style={{ color: C.gr500, fontSize:12 }}>{type}</p>
               <p style={{ color: C.g700, fontWeight: 700, fontSize: 12 }}>→ {approver}</p>
             </div>
           ))}
@@ -3367,12 +3612,12 @@ function HierarchyTable({ user, notify, activeOrgId }) {
         const directReports = employees.filter(e => e.manager_id === emp.id);
         const rc = ROLE_CFG[emp.role] || {};
         return (
-          <div key={emp.id} style={{ background: C.card, borderRadius: 16, padding: 16, marginBottom: 10, boxShadow: `0 2px 8px rgba(0,0,0,.28)`, borderLeft: `4px solid ${rc.color || C.g300}` }}>
+          <div key={emp.id} style={{ background: C.card, borderRadius: 16, padding: 16, marginBottom: 10, boxShadow: `0 2px 8px rgba(15,23,42,.10)`, borderLeft: `4px solid ${rc.color || C.g300}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                  <p style={{ color: C.gr900, fontWeight: 800 }}>{emp.name}</p>
-                  <span style={{ background: rc.color + "20", color: rc.color, fontSize: 10, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>{rc.label}</span>
+                  <p style={{ color: C.gr900, fontWeight:700 }}>{emp.name}</p>
+                  <span style={{ background: rc.color + "20", color: rc.color, fontSize:12, padding: "2px 8px", borderRadius: 20, fontWeight: 700 }}>{rc.label}</span>
                 </div>
                 <p style={{ color: C.gr500, fontSize: 12 }}>{emp.designation} · {emp.branch_name}</p>
                 <p style={{ color: C.gr500, fontSize: 12, marginTop: 4 }}>
@@ -3430,17 +3675,17 @@ function ResetPasswordBox({empId, empName, notify}) {
     finally{setLoading(false);}
   };
   return(
-    <div style={{marginTop:12,background:"rgba(245,158,11,.10)",border:"1px solid #fcd34d",borderRadius:14,padding:14}}>
+    <div style={{marginTop:12,background:"rgba(245,158,11,.10)",border:"1px solid #b45309",borderRadius:14,padding:14}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-        <p style={{color:"#fcd34d",fontWeight:700,fontSize:13}}>🔑 Reset Password</p>
-        <button onClick={()=>setShow(!show)} style={{background:"rgba(245,158,11,.14)",border:"1px solid #fcd34d",borderRadius:8,padding:"4px 12px",cursor:"pointer",color:"#fcd34d",fontWeight:700,fontSize:12}}>{show?"Cancel":"Reset"}</button>
+        <p style={{color:"#b45309",fontWeight:700,fontSize:13}}>🔑 Reset Password</p>
+        <button onClick={()=>setShow(!show)} style={{background:"rgba(245,158,11,.14)",border:"1px solid #b45309",borderRadius:8,padding:"4px 12px",cursor:"pointer",color:"#b45309",fontWeight:700,fontSize:12}}>{show?"Cancel":"Reset"}</button>
       </div>
       {show&&(
         <div style={{marginTop:10}}>
           <label style={S.label}>New password for {empName}</label>
           <input style={S.input} type="password" placeholder="Min 4 characters" value={newPw} onChange={e=>setNewPw(e.target.value)}/>
           <button style={{...S.btn,background:"#d97706"}} onClick={reset} disabled={loading}>{loading?"Saving...":"Set new password"}</button>
-          <p style={{color:"#fcd34d",fontSize:11,marginTop:6}}>⚠ Share this password securely with the employee</p>
+          <p style={{color:"#b45309",fontSize:12,marginTop:6}}>⚠ Share this password securely with the employee</p>
         </div>
       )}
     </div>
@@ -3519,9 +3764,9 @@ function DeviceBlockManager({notify, activeOrgId}) {
   };
 
   return(
-    <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+    <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
-        <p style={{color:C.g800,fontWeight:800,fontSize:15}}>🔒 Device Blocks</p>
+        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>🔒 Device Blocks</p>
         <button onClick={()=>{setShow(!show);if(!show)load();}} style={{background:C.g100,border:"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:C.g700,fontWeight:700,fontSize:12}}>{show?"Hide":"Manage"}</button>
       </div>
       <p style={{color:C.gr500,fontSize:12,marginBottom:show?12:0}}>Clear device block if an employee can't mark attendance</p>
@@ -3608,26 +3853,26 @@ function NotificationBell({user}) {
   return(
     <div style={{position:"relative"}}>
       <button onClick={()=>{setOpen(!open);if(!open){loadNotifs();markRead();}}}
-        style={{background:"rgba(255,255,255,0.15)",border:"none",borderRadius:12,width:38,height:38,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",position:"relative"}}>
+        style={{background:"#18181b",border:"1px solid #3f3f46",color:"#e5e7eb",borderRadius:12,width:38,height:38,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",position:"relative"}}>
         <span style={{fontSize:18}}>🔔</span>
-        {count>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#ef4444",color:"#fff",fontSize:10,fontWeight:700,borderRadius:10,minWidth:18,height:18,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 4px"}}>{count>9?"9+":count}</span>}
+        {count>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#dc2626",color:"#fff",fontSize:12,fontWeight:700,borderRadius:10,minWidth:18,height:18,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 4px"}}>{count>9?"9+":count}</span>}
       </button>
       {open&&(
         <div style={{position:"absolute",right:0,top:46,width:300,background:C.card,borderRadius:16,boxShadow:"0 8px 32px rgba(0,0,0,0.18)",zIndex:200,maxHeight:400,overflowY:"auto"}}>
           <div style={{padding:"12px 16px",borderBottom:"1px solid #f0faf4",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <p style={{color:"#a7f3d0",fontWeight:800,fontSize:14}}>Notifications</p>
-            <button onClick={()=>setOpen(false)} style={{background:"none",border:"none",cursor:"pointer",color:"#9db3a8",fontSize:16}}>✕</button>
+            <p style={{color:"#047857",fontWeight:700,fontSize:14}}>Notifications</p>
+            <button onClick={()=>setOpen(false)} style={{background:"none",border:"none",cursor:"pointer",color:"#475569",fontSize:16}}>✕</button>
           </div>
           {notifs.length===0
-            ? <p style={{color:"#9db3a8",fontSize:13,padding:"20px",textAlign:"center"}}>No notifications</p>
+            ? <p style={{color:"#475569",fontSize:13,padding:"20px",textAlign:"center"}}>No notifications</p>
             : notifs.map(n=>(
-              <div key={n.id} style={{padding:"12px 16px",borderBottom:"1px solid #f9fafb",background:n.is_read?C.card:"rgba(3,14,9,.45)"}}>
+              <div key={n.id} style={{padding:"12px 16px",borderBottom:"1px solid #f8fafc",background:n.is_read?C.card:"#f8fafc"}}>
                 <div style={{display:"flex",gap:8,alignItems:"flex-start"}}>
                   <span style={{fontSize:18}}>{TYPE_ICON[n.type]||"🔔"}</span>
                   <div style={{flex:1}}>
-                    <p style={{color:"#f3f6f4",fontWeight:700,fontSize:13}}>{n.title}</p>
-                    <p style={{color:"#9db3a8",fontSize:12}}>{n.body}</p>
-                    <p style={{color:"#9ca3af",fontSize:11,marginTop:2}}>{new Date(n.created_at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</p>
+                    <p style={{color:"#0f172a",fontWeight:700,fontSize:13}}>{n.title}</p>
+                    <p style={{color:"#475569",fontSize:12}}>{n.body}</p>
+                    <p style={{color:"#64748b",fontSize:12,marginTop:2}}>{new Date(n.created_at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</p>
                   </div>
                 </div>
               </div>
@@ -3689,18 +3934,18 @@ function DeviceResetBox({empId, empName, notify}) {
   };
 
   return(
-    <div style={{marginTop:8,background:"rgba(59,130,246,.14)",border:"1px solid #bfdbfe",borderRadius:14,padding:14}}>
+    <div style={{marginTop:8,background:"rgba(59,130,246,.14)",border:"1px solid #1d4ed8",borderRadius:14,padding:14}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-        <p style={{color:"#93c5fd",fontWeight:700,fontSize:13}}>📱 Registered Device</p>
-        <button onClick={()=>setShow(!show)} style={{background:"rgba(59,130,246,.16)",border:"1px solid #bfdbfe",borderRadius:8,padding:"4px 12px",cursor:"pointer",color:"#93c5fd",fontWeight:700,fontSize:12}}>{show?"Hide":"View"}</button>
+        <p style={{color:"#1d4ed8",fontWeight:700,fontSize:13}}>📱 Registered Device</p>
+        <button onClick={()=>setShow(!show)} style={{background:"rgba(59,130,246,.16)",border:"1px solid #1d4ed8",borderRadius:8,padding:"4px 12px",cursor:"pointer",color:"#1d4ed8",fontWeight:700,fontSize:12}}>{show?"Hide":"View"}</button>
       </div>
       {show&&(
         <div style={{marginTop:10}}>
-          <p style={{color:"#60a5fa",fontSize:13,marginBottom:10}}>
+          <p style={{color:"#1d4ed8",fontSize:13,marginBottom:10}}>
             {hasDevice===null?"Checking..." : hasDevice ? "✅ Device registered — employee can check in" : "⚠ No device registered — will register on next check-in"}
           </p>
           {hasDevice&&<button style={{...S.btn,background:"#1d4ed8",padding:"10px"}} onClick={reset} disabled={loading}>{loading?"Resetting...":"🔄 Reset device"}</button>}
-          <p style={{color:"#9db3a8",fontSize:11,marginTop:6}}>After reset, employee must use their phone to check in — that phone becomes their new registered device</p>
+          <p style={{color:"#475569",fontSize:12,marginTop:6}}>After reset, employee must use their phone to check in — that phone becomes their new registered device</p>
         </div>
       )}
     </div>
@@ -3746,9 +3991,9 @@ function JobCategoriesManager({notify, activeOrgId}) {
   };
 
   return(
-    <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+    <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-        <p style={{color:C.g800,fontWeight:800,fontSize:15}}>👔 Job Categories</p>
+        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>👔 Job Categories</p>
         <button onClick={()=>{setShow(!show);setEditing(null);setForm({name:"",working_days_type:26,weekly_off:"sunday",sunday_off:true,cl_per_month:2,sl_per_month:1,paid_off_days:0,description:""}); }}
           style={{background:C.g100,border:"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:C.g700,fontWeight:700,fontSize:12}}>
           {show&&!editing?"Cancel":"+ Add Category"}
@@ -3761,19 +4006,19 @@ function JobCategoriesManager({notify, activeOrgId}) {
         <div key={cat.id} style={{background:C.g50,borderRadius:14,padding:12,marginBottom:8,border:`1px solid ${C.g200}`}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
             <div>
-              <p style={{color:C.g800,fontWeight:800,fontSize:14}}>{cat.name}</p>
+              <p style={{color:C.g800,fontWeight:700,fontSize:14}}>{cat.name}</p>
               <p style={{color:C.gr500,fontSize:12}}>
                 {cat.sunday_off?"Sunday off":"7-day working"} · {cat.working_days_type} days
               </p>
               <div style={{display:"flex",gap:6,marginTop:4,flexWrap:"wrap"}}>
-                <span style={{background:"rgba(34,197,94,.14)",color:"#4ade80",fontSize:11,padding:"2px 8px",borderRadius:20,fontWeight:700}}>CL: {cat.cl_per_month}/mo</span>
-                <span style={{background:"rgba(59,130,246,.14)",color:"#60a5fa",fontSize:11,padding:"2px 8px",borderRadius:20,fontWeight:700}}>SL: {cat.sl_per_month}/mo</span>
-                {cat.paid_off_days>0&&<span style={{background:"rgba(245,158,11,.14)",color:"#fbbf24",fontSize:11,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Paid off: {cat.paid_off_days}/mo</span>}
+                <span style={{background:"rgba(34,197,94,.14)",color:"#15803d",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>CL: {cat.cl_per_month}/mo</span>
+                <span style={{background:"rgba(59,130,246,.14)",color:"#1d4ed8",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>SL: {cat.sl_per_month}/mo</span>
+                {cat.paid_off_days>0&&<span style={{background:"rgba(245,158,11,.14)",color:"#b45309",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Paid off: {cat.paid_off_days}/mo</span>}
               </div>
             </div>
             <div style={{display:"flex",gap:6}}>
               <button onClick={()=>startEdit(cat)} style={{background:C.card,border:`1px solid ${C.g300}`,borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.g700,fontSize:12}}>✏️</button>
-              <button onClick={()=>del(cat.id)} style={{background:C.card,border:"1px solid #fca5a5",borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.red,fontSize:12}}>🗑</button>
+              <button onClick={()=>del(cat.id)} style={{background:C.card,border:"1px solid #b91c1c",borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.red,fontSize:12}}>🗑</button>
             </div>
           </div>
         </div>
@@ -3781,8 +4026,8 @@ function JobCategoriesManager({notify, activeOrgId}) {
 
       {/* Add/Edit form */}
       {show&&(
-        <div style={{background:"rgba(3,14,9,.45)",borderRadius:14,padding:16,marginTop:8,border:`1px solid ${C.g300}`}}>
-          <p style={{color:C.g800,fontWeight:800,marginBottom:12}}>{editing?"Edit Category":"New Category"}</p>
+        <div style={{background:"#f8fafc",borderRadius:14,padding:16,marginTop:8,border:`1px solid ${C.g300}`}}>
+          <p style={{color:C.g800,fontWeight:700,marginBottom:12}}>{editing?"Edit Category":"New Category"}</p>
           <label style={S.label}>Category name</label>
           <input style={S.input} placeholder="e.g. Admin Staff, Kitchen Staff" value={form.name} onChange={e=>f("name",e.target.value)}/>
           <label style={S.label}>Working days per month</label>
@@ -3845,8 +4090,8 @@ function WorkingClock({cinTime}) {
     <div style={{background:`linear-gradient(135deg,${C.h7},${C.h5})`,borderRadius:16,padding:"12px 16px",marginBottom:12,display:"flex",alignItems:"center",gap:12}}>
       <span style={{fontSize:24}}>⏱</span>
       <div>
-        <p style={{color:"rgba(255,255,255,0.7)",fontSize:11}}>Working time</p>
-        <p style={{color:"#fff",fontWeight:900,fontSize:20}}>{h}h {pad(m)}m</p>
+        <p style={{color:"rgba(255,255,255,0.7)",fontSize:12}}>Working time</p>
+        <p style={{color:"#fff",fontWeight:700,fontSize:20}}>{h}h {pad(m)}m</p>
       </div>
     </div>
   );
@@ -3857,7 +4102,7 @@ function WorkedTime({cin, cout}) {
   const mins = toM(cout) - toM(cin);
   const h = Math.floor(mins / 60);
   const m = mins - (h * 60);
-  return <p style={{color:"#4ade80",fontSize:13,margin:"8px 0"}}>{"⏱ Worked: "+h+"h "+m+"m"}</p>;
+  return <p style={{color:"#15803d",fontSize:13,margin:"8px 0"}}>{"⏱ Worked: "+h+"h "+m+"m"}</p>;
 }
 
 // ── BRAND MANAGER ─────────────────────────────────────────────
@@ -3882,9 +4127,9 @@ function BrandManager({notify, activeOrgId}) {
   };
 
   return(
-    <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(0,0,0,.28)`}}>
+    <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-        <p style={{color:C.g800,fontWeight:800,fontSize:15}}>🏷 Brands</p>
+        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>🏷 Brands</p>
         <button onClick={()=>{setShow(!show);setEditing(null);setForm({name:"",description:""}); }}
           style={{background:C.g100,border:"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:C.g700,fontWeight:700,fontSize:12}}>
           {show&&!editing?"Cancel":"+ Add Brand"}
@@ -3900,7 +4145,7 @@ function BrandManager({notify, activeOrgId}) {
             <button onClick={()=>{setEditing(b.id);setForm({name:b.name,description:b.description||""});setShow(true);}}
               style={{background:C.card,border:`1px solid ${C.g300}`,borderRadius:8,padding:"4px 10px",cursor:"pointer",fontSize:12}}>✏️</button>
             <button onClick={async()=>{try{await PATCH("/api/brands/"+b.id,{is_active:false});notify("Deleted");load();}catch(e){notify(e.message,"error");}}}
-              style={{background:C.card,border:"1px solid #fca5a5",borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.red,fontSize:12}}>🗑</button>
+              style={{background:C.card,border:"1px solid #b91c1c",borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.red,fontSize:12}}>🗑</button>
           </div>
         </div>
       ))}
@@ -3960,7 +4205,7 @@ function KPITemplateManager({notify, activeOrgId}) {
     <div style={{padding:20}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
         <div>
-          <h2 style={{color:C.g800,fontSize:22,fontWeight:800}}>KPI Templates</h2>
+          <h2 style={{color:C.g800,fontSize:22,fontWeight:700}}>KPI Templates</h2>
           <p style={{color:totalWeight>=100?C.g600:C.amber,fontSize:13,fontWeight:700}}>
             Total weightage: {totalWeight.toFixed(1)}% {totalWeight>=100?"✅":"(must reach 100%)"}
           </p>
@@ -3972,16 +4217,16 @@ function KPITemplateManager({notify, activeOrgId}) {
       {/* KPI list grouped by category */}
       {Object.entries(grouped).map(([cat, items])=>(
         <div key={cat} style={{marginBottom:16}}>
-          <p style={{color:C.g700,fontWeight:800,fontSize:13,marginBottom:8,textTransform:"uppercase",letterSpacing:1}}>{cat}</p>
+          <p style={{color:C.g700,fontWeight:700,fontSize:13,marginBottom:8,textTransform:"uppercase",letterSpacing:1}}>{cat}</p>
           {items.map(k=>(
-            <div key={k.id} style={{background:C.card,borderRadius:14,padding:"12px 16px",marginBottom:8,boxShadow:`0 2px 6px rgba(0,0,0,.28)`,borderLeft:`3px solid ${C.g500}`}}>
+            <div key={k.id} style={{background:C.card,borderRadius:14,padding:"12px 16px",marginBottom:8,boxShadow:`0 2px 6px rgba(15,23,42,.10)`,borderLeft:`3px solid ${C.g500}`}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
                 <div style={{flex:1}}>
                   <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:4}}>
-                    <p style={{color:C.g800,fontWeight:800}}>{k.name}</p>
-                    {k.brand_name&&<span style={{background:C.g100,color:C.g600,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{k.brand_name}</span>}
-                    <span style={{background:"rgba(59,130,246,.14)",color:"#60a5fa",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{k.frequency}</span>
-                    {k.due_day&&<span style={{background:"rgba(245,158,11,.14)",color:"#fbbf24",fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{k.due_day}</span>}
+                    <p style={{color:C.g800,fontWeight:700}}>{k.name}</p>
+                    {k.brand_name&&<span style={{background:C.g100,color:C.g600,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{k.brand_name}</span>}
+                    <span style={{background:"rgba(59,130,246,.14)",color:"#1d4ed8",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{k.frequency}</span>
+                    {k.due_day&&<span style={{background:"rgba(245,158,11,.14)",color:"#b45309",fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{k.due_day}</span>}
                   </div>
                   <p style={{color:C.gr500,fontSize:12}}>Target: {k.target_value} · Weight: {k.weightage}% · Late penalty: -{k.late_penalty}%</p>
                 </div>
@@ -3989,7 +4234,7 @@ function KPITemplateManager({notify, activeOrgId}) {
                   <button onClick={()=>{setEditing(k.id);setForm({name:k.name,category:k.category,data_type:k.data_type,frequency:k.frequency,due_day:k.due_day||"",target_value:String(k.target_value),weightage:String(k.weightage),late_penalty:String(k.late_penalty),description:k.description||"",brand_id:k.brand_id||""});setShow(true);}}
                     style={{background:C.card,border:`1px solid ${C.g300}`,borderRadius:8,padding:"4px 10px",cursor:"pointer",fontSize:12}}>✏️</button>
                   <button onClick={async()=>{try{await DEL("/api/kpi-templates/"+k.id);notify("Deleted");load();}catch(e){notify(e.message,"error");}}}
-                    style={{background:C.card,border:"1px solid #fca5a5",borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.red,fontSize:12}}>🗑</button>
+                    style={{background:C.card,border:"1px solid #b91c1c",borderRadius:8,padding:"4px 10px",cursor:"pointer",color:C.red,fontSize:12}}>🗑</button>
                 </div>
               </div>
             </div>
@@ -4002,7 +4247,7 @@ function KPITemplateManager({notify, activeOrgId}) {
       {/* Add/Edit form */}
       {show&&(
         <div style={{background:C.g50,borderRadius:16,padding:20,marginTop:16,border:`1px solid ${C.g200}`}}>
-          <p style={{color:C.g800,fontWeight:800,fontSize:15,marginBottom:14}}>{editing?"Edit KPI":"New KPI"}</p>
+          <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:14}}>{editing?"Edit KPI":"New KPI"}</p>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
             <div style={{gridColumn:"1/-1"}}>
               <label style={S.label}>KPI Name</label>
@@ -4120,14 +4365,14 @@ function KPIDailyEntry({user, notify}) {
 
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:4}}>KPI Entry</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>KPI Entry</h2>
       <p style={{color:C.gr500,fontSize:13,marginBottom:12}}>Record today's performance metrics</p>
 
       <input style={{...S.input,marginBottom:16}} type="date" value={selDate} onChange={e=>setSelDate(e.target.value)} max={today()}/>
 
       {isLate&&(
-        <div style={{background:"rgba(245,158,11,.10)",border:"1px solid #fcd34d",borderRadius:12,padding:12,marginBottom:16}}>
-          <p style={{color:"#fcd34d",fontWeight:700,fontSize:13}}>⚠ Late submission — penalty will apply to score</p>
+        <div style={{background:"rgba(245,158,11,.10)",border:"1px solid #b45309",borderRadius:12,padding:12,marginBottom:16}}>
+          <p style={{color:"#b45309",fontWeight:700,fontSize:13}}>⚠ Late submission — penalty will apply to score</p>
         </div>
       )}
 
@@ -4141,15 +4386,15 @@ function KPIDailyEntry({user, notify}) {
 
       {pending.length>0&&(
         <>
-          <p style={{color:C.g700,fontWeight:800,fontSize:14,marginBottom:10}}>Pending ({pending.length})</p>
+          <p style={{color:C.g700,fontWeight:700,fontSize:14,marginBottom:10}}>Pending ({pending.length})</p>
           {pending.map(kpi=>(
-            <div key={kpi.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:12,boxShadow:`0 2px 8px rgba(0,0,0,.28)`,borderLeft:`4px solid ${C.amber}`}}>
+            <div key={kpi.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:12,boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${C.amber}`}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
                 <div>
-                  <p style={{color:C.g800,fontWeight:800}}>{kpi.name}</p>
+                  <p style={{color:C.g800,fontWeight:700}}>{kpi.name}</p>
                   <p style={{color:C.gr500,fontSize:12}}>{kpi.category} {kpi.brand_name?`· ${kpi.brand_name}`:""} · Target: {kpi.target_value}{TYPE_SUFFIX[kpi.data_type]}</p>
                 </div>
-                <span style={{background:"rgba(245,158,11,.14)",color:C.amber,fontSize:11,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Pending</span>
+                <span style={{background:"rgba(245,158,11,.14)",color:C.amber,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Pending</span>
               </div>
               {kpi.description&&<p style={{color:C.gr500,fontSize:12,marginBottom:8}}>ℹ {kpi.description}</p>}
               <div style={{display:"flex",gap:8,marginBottom:8}}>
@@ -4169,16 +4414,16 @@ function KPIDailyEntry({user, notify}) {
 
       {done.length>0&&(
         <>
-          <p style={{color:C.g700,fontWeight:800,fontSize:14,marginBottom:10,marginTop:16}}>Submitted ({done.length})</p>
+          <p style={{color:C.g700,fontWeight:700,fontSize:14,marginBottom:10,marginTop:16}}>Submitted ({done.length})</p>
           {done.map(kpi=>(
-            <div key={kpi.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:10,boxShadow:`0 2px 6px rgba(0,0,0,.28)`,borderLeft:`4px solid ${kpi.status==='approved'?C.g600:kpi.status==='rejected'?C.red:C.gr300}`}}>
+            <div key={kpi.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:10,boxShadow:`0 2px 6px rgba(15,23,42,.10)`,borderLeft:`4px solid ${kpi.status==='approved'?C.g600:kpi.status==='rejected'?C.red:C.gr300}`}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                 <div>
-                  <p style={{color:C.g800,fontWeight:800}}>{kpi.name}</p>
+                  <p style={{color:C.g800,fontWeight:700}}>{kpi.name}</p>
                   <p style={{color:C.gr500,fontSize:12}}>Value: {kpi.value}{TYPE_SUFFIX[kpi.data_type]} · Score: {kpi.score?.toFixed(1)}%</p>
-                  {kpi.is_late&&<span style={{background:"rgba(245,158,11,.14)",color:C.amber,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Late submission</span>}
+                  {kpi.is_late&&<span style={{background:"rgba(245,158,11,.14)",color:C.amber,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Late submission</span>}
                 </div>
-                <span style={{background:kpi.status==='approved'?C.g50:kpi.status==='rejected'?"rgba(239,68,68,.14)":"rgba(255,255,255,.07)",color:kpi.status==='approved'?C.g600:kpi.status==='rejected'?C.red:C.gr500,fontSize:12,padding:"4px 10px",borderRadius:20,fontWeight:700,textTransform:"capitalize"}}>{kpi.status}</span>
+                <span style={{background:kpi.status==='approved'?C.g50:kpi.status==='rejected'?"rgba(239,68,68,.14)":"#f1f5f9",color:kpi.status==='approved'?C.g600:kpi.status==='rejected'?C.red:C.gr500,fontSize:12,padding:"4px 10px",borderRadius:20,fontWeight:700,textTransform:"capitalize"}}>{kpi.status}</span>
               </div>
             </div>
           ))}
@@ -4231,7 +4476,7 @@ function KPIReview({notify, activeOrgId}) {
 
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>KPI Review</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>KPI Review</h2>
       <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}}>
         <input style={{...S.input,flex:1,marginBottom:0}} type="date" value={selWeek} onChange={e=>setSelWeek(e.target.value)}/>
         <select style={{...S.select,flex:1}} value={selBranch} onChange={e=>setSelBranch(e.target.value)}>
@@ -4241,18 +4486,18 @@ function KPIReview({notify, activeOrgId}) {
       </div>
       {pendingCount>0&&(
         <div style={{background:"rgba(245,158,11,.14)",borderRadius:12,padding:12,marginBottom:16}}>
-          <p style={{color:"#fcd34d",fontWeight:700}}>{pendingCount} entries pending approval</p>
+          <p style={{color:"#b45309",fontWeight:700}}>{pendingCount} entries pending approval</p>
         </div>
       )}
       {filtered.map(e=>(
-        <div key={e.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:12,boxShadow:`0 2px 8px rgba(0,0,0,.28)`,borderLeft:`4px solid ${e.is_late?C.amber:C.g400}`}}>
+        <div key={e.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:12,boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${e.is_late?C.amber:C.g400}`}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
             <div>
-              <p style={{color:C.g800,fontWeight:800}}>{e.kpi_name}</p>
+              <p style={{color:C.g800,fontWeight:700}}>{e.kpi_name}</p>
               <p style={{color:C.gr500,fontSize:12}}>{e.branch_name} · {e.submitted_by_name} · {fmtD(e.due_date)}</p>
               <p style={{color:C.g700,fontSize:14,fontWeight:700,marginTop:4}}>Value: {e.value} · Score: {Number(e.score||0).toFixed(1)}%</p>
               {e.notes&&<p style={{color:C.gr500,fontSize:12}}>"{e.notes}"</p>}
-              {e.is_late&&<span style={{background:"rgba(245,158,11,.14)",color:C.amber,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Late submission</span>}
+              {e.is_late&&<span style={{background:"rgba(245,158,11,.14)",color:C.amber,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Late submission</span>}
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:6}}>
               <button style={{...S.btn,padding:"6px 12px",fontSize:12,background:C.h6}} onClick={()=>approve(e.id)}>✓ Approve</button>
@@ -4284,23 +4529,23 @@ function KPIScores({notify, activeOrgId, user}) {
   };
   useEffect(()=>{if(activeOrgId)load();},[activeOrgId,selMonth]);
 
-  const scoreColor=(s)=>s>=76?"#4ade80":s>=51?"#fbbf24":"#f87171";
+  const scoreColor=(s)=>s>=76?"#15803d":s>=51?"#b45309":"#b91c1c";
   const scoreBg=(s)=>s>=76?"rgba(34,197,94,.14)":s>=51?"rgba(245,158,11,.14)":"rgba(239,68,68,.14)";
 
   if(loading) return <Spinner/>;
 
   return(
     <div style={{padding:20}}>
-      <h2 style={{color:C.g800,fontSize:22,fontWeight:800,marginBottom:16}}>KPI Scores</h2>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>KPI Scores</h2>
       <input style={{...S.input,marginBottom:16}} type="month" value={selMonth} onChange={e=>setSelMonth(e.target.value)}/>
 
       {data?.branches?.map(branch=>(
-        <div key={branch.branch_id} style={{background:C.card,borderRadius:20,padding:20,marginBottom:16,boxShadow:`0 2px 12px rgba(0,0,0,.28)`}}>
+        <div key={branch.branch_id} style={{background:C.card,borderRadius:20,padding:20,marginBottom:16,boxShadow:`0 2px 12px rgba(15,23,42,.10)`}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
-            <p style={{color:C.g800,fontWeight:800,fontSize:16}}>{branch.branch_name}</p>
+            <p style={{color:C.g800,fontWeight:700,fontSize:16}}>{branch.branch_name}</p>
             <div style={{background:scoreBg(branch.weighted_score),borderRadius:14,padding:"8px 16px",textAlign:"center"}}>
-              <p style={{color:scoreColor(branch.weighted_score),fontWeight:900,fontSize:22}}>{branch.weighted_score.toFixed(1)}%</p>
-              <p style={{color:scoreColor(branch.weighted_score),fontSize:11,fontWeight:700}}>
+              <p style={{color:scoreColor(branch.weighted_score),fontWeight:700,fontSize:22}}>{branch.weighted_score.toFixed(1)}%</p>
+              <p style={{color:scoreColor(branch.weighted_score),fontSize:12,fontWeight:700}}>
                 {branch.weighted_score>=76?"🟢 Good":branch.weighted_score>=51?"🟡 Average":"🔴 Poor"}
               </p>
             </div>
@@ -4314,11 +4559,11 @@ function KPIScores({notify, activeOrgId, user}) {
             <div key={k.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:`1px solid ${C.g50}`}}>
               <div>
                 <p style={{color:C.gr700,fontSize:13}}>{k.name}</p>
-                <p style={{color:C.gr400,fontSize:11}}>{k.category} · {k.weightage}% weight · {k.entries_count} entries</p>
+                <p style={{color:C.gr400,fontSize:12}}>{k.category} · {k.weightage}% weight · {k.entries_count} entries</p>
               </div>
               <div style={{textAlign:"right"}}>
                 <p style={{color:scoreColor(k.avg_score),fontWeight:700,fontSize:14}}>{Number(k.avg_score).toFixed(1)}%</p>
-                {k.late_count>0&&<p style={{color:C.amber,fontSize:11}}>{k.late_count} late</p>}
+                {k.late_count>0&&<p style={{color:C.amber,fontSize:12}}>{k.late_count} late</p>}
               </div>
             </div>
           ))}
@@ -4369,15 +4614,15 @@ function TaskManager({user, notify, activeOrgId, isAdminView}) {
     catch(e){notify(e.message,"error");}
   };
 
-  const PRIORITY_STYLE={high:{color:"#f87171",bg:"rgba(239,68,68,.14)",label:"High"},medium:{color:"#fbbf24",bg:"rgba(245,158,11,.14)",label:"Medium"},low:{color:"#4ade80",bg:"rgba(34,197,94,.14)",label:"Low"}};
-  const STATUS_STYLE={pending:{color:"#9db3a8",label:"Pending"},in_progress:{color:"#60a5fa",label:"In Progress"},completed:{color:"#4ade80",label:"Completed"},overdue:{color:"#f87171",label:"Overdue"}};
+  const PRIORITY_STYLE={high:{color:"#b91c1c",bg:"rgba(239,68,68,.14)",label:"High"},medium:{color:"#b45309",bg:"rgba(245,158,11,.14)",label:"Medium"},low:{color:"#15803d",bg:"rgba(34,197,94,.14)",label:"Low"}};
+  const STATUS_STYLE={pending:{color:"#475569",label:"Pending"},in_progress:{color:"#1d4ed8",label:"In Progress"},completed:{color:"#15803d",label:"Completed"},overdue:{color:"#b91c1c",label:"Overdue"}};
 
   const filtered = filter==="all" ? tasks : tasks.filter(t=>t.status===filter);
 
   return(
     <div style={{padding:20}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-        <h2 style={{color:C.g800,fontSize:22,fontWeight:800}}>Tasks</h2>
+        <h2 style={{color:C.g800,fontSize:22,fontWeight:700}}>Tasks</h2>
         {isAdminView&&<button style={{...S.btn,width:"auto",padding:"8px 14px",fontSize:13}} onClick={()=>setShowForm(!showForm)}>+ Assign Task</button>}
       </div>
 
@@ -4435,13 +4680,13 @@ function TaskManager({user, notify, activeOrgId, isAdminView}) {
         const ss=STATUS_STYLE[task.status]||STATUS_STYLE.pending;
         const isOverdue=task.status!=="completed"&&task.due_date&&task.due_date<today();
         return(
-          <div key={task.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:12,boxShadow:`0 2px 8px rgba(0,0,0,.28)`,borderLeft:`4px solid ${isOverdue?C.red:ps.color}`}}>
+          <div key={task.id} style={{background:C.card,borderRadius:16,padding:16,marginBottom:12,boxShadow:`0 2px 8px rgba(15,23,42,.10)`,borderLeft:`4px solid ${isOverdue?C.red:ps.color}`}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
               <div style={{flex:1}}>
                 <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap",marginBottom:4}}>
-                  <p style={{color:C.g800,fontWeight:800}}>{task.title}</p>
-                  <span style={{background:ps.bg,color:ps.color,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{ps.label}</span>
-                  {isOverdue&&<span style={{background:"rgba(239,68,68,.14)",color:C.red,fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Overdue</span>}
+                  <p style={{color:C.g800,fontWeight:700}}>{task.title}</p>
+                  <span style={{background:ps.bg,color:ps.color,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>{ps.label}</span>
+                  {isOverdue&&<span style={{background:"rgba(239,68,68,.14)",color:C.red,fontSize:12,padding:"2px 8px",borderRadius:20,fontWeight:700}}>Overdue</span>}
                 </div>
                 {task.description&&<p style={{color:C.gr500,fontSize:13}}>{task.description}</p>}
                 <p style={{color:C.gr500,fontSize:12,marginTop:4}}>
@@ -4475,9 +4720,9 @@ function TaskManager({user, notify, activeOrgId, isAdminView}) {
 // ── STYLES ─────────────────────────────────────────────────────────────────
 const S = {
   label: {color:C.gr700,fontSize:13,fontWeight:600,marginBottom:6,display:"block"},
-  input: {background:C.g50,border:`1.5px solid ${C.g300}`,borderRadius:12,color:C.gr900,padding:"12px 14px",fontSize:14,outline:"none",width:"100%",marginBottom:10,minHeight:46,colorScheme:"dark"},
-  select: {background:C.g50,border:`1.5px solid ${C.g300}`,borderRadius:12,color:C.gr900,padding:"12px 14px",fontSize:14,outline:"none",width:"100%",marginBottom:10,minHeight:46,colorScheme:"dark"},
-  btn: {background:"linear-gradient(135deg,#22c55e,#4ade80)",border:"none",borderRadius:14,color:"#04120a",padding:"14px 20px",fontSize:15,fontWeight:800,cursor:"pointer",width:"100%",marginTop:4,minHeight:48,boxShadow:"0 6px 18px rgba(34,197,94,.28)",letterSpacing:0.2},
+  input: {background:C.g50,border:`1.5px solid ${C.g300}`,borderRadius:12,color:C.gr900,padding:"12px 14px",fontSize:14,outline:"none",width:"100%",marginBottom:10,minHeight:46,colorScheme:"light"},
+  select: {background:C.g50,border:`1.5px solid ${C.g300}`,borderRadius:12,color:C.gr900,padding:"12px 14px",fontSize:14,outline:"none",width:"100%",marginBottom:10,minHeight:46,colorScheme:"light"},
+  btn: {background:"#047857",border:"none",borderRadius:14,color:"#ffffff",padding:"14px 20px",fontSize:15,fontWeight:700,cursor:"pointer",width:"100%",marginTop:4,minHeight:48,boxShadow:"0 6px 18px rgba(34,197,94,.28)",letterSpacing:0.2},
   outline: {background:"transparent",border:`1.5px solid ${C.g300}`,borderRadius:14,color:C.g700,padding:"10px 16px",fontSize:13,fontWeight:700,cursor:"pointer",minHeight:44},
   iconBtn: {background:C.g100,border:`1px solid ${C.g200}`,borderRadius:10,width:40,height:40,cursor:"pointer",color:C.g700,fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"},
 };
