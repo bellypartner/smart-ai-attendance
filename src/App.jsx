@@ -2328,7 +2328,9 @@ function RolesManager({activeOrgId, notify, canDelete}) {
   const load=()=>GET("/api/staff-roles",{org_id:activeOrgId}).then(r=>setRoles(r.roles||[])).catch(()=>{});
   useEffect(()=>{ if(activeOrgId) load(); },[activeOrgId]);
   const add=async()=>{ if(!name.trim()) return; try{ await POST("/api/staff-roles",{name:name.trim(),org_id:activeOrgId}); setName(""); load(); }catch(e){ notify(e.message,"error"); } };
-  const del=async id=>{ try{ await DEL("/api/staff-roles/"+id); load(); }catch(e){ notify(e.message,"error"); } };
+  const del=async id=>{ if(!window.confirm("Remove this role from the list? Staff keep their current designation.")) return; try{ await DEL("/api/staff-roles/"+id); load(); }catch(e){ notify(e.message,"error"); } };
+  const [ed,setEd]=useState(null);
+  const ren=async()=>{ if(!ed||!ed.name.trim()) return; try{ await PATCH("/api/staff-roles/"+ed.id,{name:ed.name.trim()}); setEd(null); load(); notify("Role renamed ✓"); }catch(e){ notify(e.message,"error"); } };
   return(
     <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16,border:"1px solid #e2e8f0"}}>
       <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:4}}>Staff roles</p>
@@ -2339,7 +2341,7 @@ function RolesManager({activeOrgId, notify, canDelete}) {
       </div>
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
         {roles.length===0&&<span style={{color:"#475569",fontSize:13}}>No roles yet.</span>}
-        {roles.map(r=><span key={r.id} style={{display:"inline-flex",alignItems:"center",gap:6,background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:20,padding:"4px 6px 4px 12px",fontSize:13,fontWeight:600,color:"#0f172a"}}>{r.name}{canDelete&&<button onClick={()=>del(r.id)} aria-label="Remove role" style={{border:"none",background:"#e2e8f0",borderRadius:"50%",width:20,height:20,cursor:"pointer",fontSize:12,lineHeight:1}}>×</button>}</span>)}
+        {roles.map(r=><span key={r.id} style={{display:"inline-flex",alignItems:"center",gap:6,background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:20,padding:"4px 6px 4px 12px",fontSize:13,fontWeight:600,color:"#0f172a"}}>{ed&&ed.id===r.id?<><input autoFocus value={ed.name} onChange={e=>setEd({...ed,name:e.target.value})} onKeyDown={e=>e.key==="Enter"&&ren()} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"2px 6px",fontSize:13,width:130}}/><button onClick={ren} style={{border:"none",background:"#047857",color:"#fff",borderRadius:8,padding:"2px 8px",cursor:"pointer",fontSize:12}}>Save</button></>:<>{r.name}<button onClick={()=>setEd({id:r.id,name:r.name})} aria-label="Rename role" style={{border:"none",background:"#e2e8f0",borderRadius:"50%",width:22,height:22,cursor:"pointer",fontSize:11}}>✏️</button></>}{canDelete&&<button onClick={()=>del(r.id)} aria-label="Remove role" style={{border:"none",background:"#e2e8f0",borderRadius:"50%",width:20,height:20,cursor:"pointer",fontSize:12,lineHeight:1}}>×</button>}</span>)}
       </div>
     </div>
   );
@@ -2355,6 +2357,16 @@ function AdminSettings({user, notify, activeOrgId}) {
       .then(([s,b])=>{setSettings(s);setBranches(b||[]);}).catch(e=>notify(e.message,"error")).finally(()=>setLoading(false));
   },[activeOrgId]);
 
+  const [mTab,setMTab]=useState("br"), [brEdit,setBrEdit]=useState(null);
+  const reloadBranches=()=>GET("/api/branches",{org_id:activeOrgId}).then(b=>setBranches(b||[]));
+  const saveBranch=async()=>{
+    try{ await PATCH("/api/branches/"+brEdit.id,{name:brEdit.name,address:brEdit.address,lat:parseFloat(brEdit.lat),lng:parseFloat(brEdit.lng),radius:parseInt(brEdit.radius)||200}); notify("Branch updated ✓"); setBrEdit(null); reloadBranches(); }
+    catch(e){ notify(e.message,"error"); }
+  };
+  const delBranch=async b=>{
+    if(!window.confirm(`Delete branch "${b.name}"? Staff keep their records but the branch disappears from lists.`)) return;
+    try{ await PATCH("/api/branches/"+b.id,{is_active:false}); notify("Branch deleted"); reloadBranches(); }catch(e){ notify(e.message,"error"); }
+  };
   const saveSettings=async()=>{
     try{await PATCH("/api/orgs/"+activeOrgId+"/settings",settings);notify("Settings saved ✓");}
     catch(e){notify(e.message,"error");}
@@ -2376,7 +2388,6 @@ function AdminSettings({user, notify, activeOrgId}) {
   return(
     <div style={{padding:20}}>
       <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Settings</h2>
-      <RolesManager activeOrgId={activeOrgId} notify={notify} canDelete={user.role==='super_admin'||user.role==='org_admin'}/>
       <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16,border:"1px solid #e2e8f0"}}>
         <div className="fieldgrid">{fields.map(([k,l])=>(
           <div key={k}>
@@ -2389,12 +2400,37 @@ function AdminSettings({user, notify, activeOrgId}) {
           :<div style={{background:"rgba(245,158,11,.10)",border:"1px solid #b45309",borderRadius:12,padding:12,marginTop:8}}><p style={{color:"#b45309",fontSize:13,fontWeight:700}}>👁 View only — contact Org Admin to change settings</p></div>
         }
       </div>
-      <h3 style={{color:C.g800,fontWeight:700,marginBottom:12}}>Branches</h3>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"4px 0 14px",position:"sticky",top:0,zIndex:5,background:"#f4f6f8",padding:"6px 0"}}>
+        {[["br","Branches"],["roles","Staff roles"],["cat","Job categories"],["brand","Brands"],["dev","Devices"]].map(([k,l])=>(
+          <button key={k} onClick={()=>setMTab(k)} style={{minHeight:40,padding:"0 16px",borderRadius:20,cursor:"pointer",fontWeight:700,fontSize:14,border:`1.5px solid ${mTab===k?"#047857":"#cbd5e1"}`,background:mTab===k?"#047857":"#fff",color:mTab===k?"#fff":"#0f172a"}}>{l}</button>
+        ))}
+      </div>
+      {mTab==="br"&&<>
       <div className="cardgrid" style={{marginBottom:16}}>{branches.map(b=>(
         <div key={b.id} style={{background:C.card,borderRadius:14,padding:12,border:"1px solid #e2e8f0"}}>
-          <p style={{color:C.gr900,fontWeight:700}}>{b.name}</p>
-          <p style={{color:C.g600,fontSize:12.5}}>{b.lat}, {b.lng} · {b.radius}m</p>
-          <p style={{color:C.gr500,fontSize:12}}>{b.address}</p>
+          {brEdit&&brEdit.id===b.id?(
+            <div>
+              <input style={S.input} value={brEdit.name||""} placeholder="Name" onChange={e=>setBrEdit(p=>({...p,name:e.target.value}))}/>
+              <input style={S.input} value={brEdit.address||""} placeholder="Address" onChange={e=>setBrEdit(p=>({...p,address:e.target.value}))}/>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}}>
+                <input style={S.input} type="number" step="0.0001" value={brEdit.lat??""} placeholder="Lat" onChange={e=>setBrEdit(p=>({...p,lat:e.target.value}))}/>
+                <input style={S.input} type="number" step="0.0001" value={brEdit.lng??""} placeholder="Lng" onChange={e=>setBrEdit(p=>({...p,lng:e.target.value}))}/>
+                <input style={S.input} type="number" value={brEdit.radius??""} placeholder="Radius m" onChange={e=>setBrEdit(p=>({...p,radius:e.target.value}))}/>
+              </div>
+              <div style={{display:"flex",gap:8}}>
+                <button style={{...S.btn,marginTop:0}} onClick={saveBranch}>Save</button>
+                <button style={{...S.outline,minHeight:44}} onClick={()=>setBrEdit(null)}>Cancel</button>
+              </div>
+            </div>
+          ):(<>
+            <p style={{color:C.gr900,fontWeight:700}}>{b.name}</p>
+            <p style={{color:C.g600,fontSize:12.5}}>{b.lat}, {b.lng} · {b.radius}m</p>
+            <p style={{color:C.gr500,fontSize:12}}>{b.address}</p>
+            <div style={{display:"flex",gap:6,marginTop:8}}>
+              <button style={{...S.outline,minHeight:34,padding:"0 12px"}} onClick={()=>setBrEdit({...b})}>✏️ Edit</button>
+              {(user.role==="super_admin"||user.role==="org_admin")&&<button style={{...S.outline,minHeight:34,padding:"0 12px",color:"#be123c",borderColor:"#fecdd3"}} onClick={()=>delBranch(b)}>🗑 Delete</button>}
+            </div>
+          </>)}
         </div>
       ))}</div>
       {(user.role==="super_admin"||user.role==="org_admin")&&(
@@ -2411,11 +2447,13 @@ function AdminSettings({user, notify, activeOrgId}) {
           <button style={S.btn} onClick={addBranch}>Add branch</button>
         </div>
       )}
-      {(user.role==="super_admin"||user.role==="org_admin")&&<div className="twocol">
-        <DeviceBlockManager notify={notify} activeOrgId={activeOrgId}/>
-        <JobCategoriesManager notify={notify} activeOrgId={activeOrgId}/>
-        <BrandManager notify={notify} activeOrgId={activeOrgId}/>
-      </div>}
+      </>}
+      {mTab==="roles"&&<RolesManager activeOrgId={activeOrgId} notify={notify} canDelete={user.role==='super_admin'||user.role==='org_admin'}/>}
+      {(user.role==="super_admin"||user.role==="org_admin")&&<>
+        {mTab==="cat"&&<JobCategoriesManager notify={notify} activeOrgId={activeOrgId}/>}
+        {mTab==="brand"&&<BrandManager notify={notify} activeOrgId={activeOrgId}/>}
+        {mTab==="dev"&&<DeviceBlockManager notify={notify} activeOrgId={activeOrgId}/>}
+      </>}
     </div>
   );
 }

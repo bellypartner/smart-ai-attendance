@@ -299,8 +299,8 @@ app.patch('/api/branches/:id', auth(['super_admin', 'org_admin', 'branch_admin']
   try {
     const { name, address, lat, lng, radius, is_active } = req.body;
     await db(
-      'UPDATE branches SET name=$1,address=$2,lat=$3,lng=$4,radius=$5,is_active=$6,updated_at=now() WHERE id=$7',
-      [name, address, lat, lng, radius, is_active ?? true, req.params.id]);
+      'UPDATE branches SET name=COALESCE($1,name),address=COALESCE($2,address),lat=COALESCE($3,lat),lng=COALESCE($4,lng),radius=COALESCE($5,radius),is_active=COALESCE($6,is_active),updated_at=now() WHERE id=$7',
+      [name ?? null, address ?? null, lat ?? null, lng ?? null, radius ?? null, is_active ?? null, req.params.id]);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -2410,6 +2410,17 @@ app.post('/api/staff-roles', auth(['super_admin', 'org_admin', 'branch_admin']),
     if (ex.rows[0]) return res.json(ex.rows[0]);
     const { rows } = await db('INSERT INTO staff_roles (org_id, name) VALUES ($1,$2) RETURNING id, name', [oid, name]);
     res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.patch('/api/staff-roles/:id', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim().slice(0, 60);
+    if (!name) return res.status(400).json({ error: 'Role name required' });
+    const { rows } = await db('SELECT org_id, name FROM staff_roles WHERE id=$1', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Role not found' });
+    await db('UPDATE staff_roles SET name=$2 WHERE id=$1', [req.params.id, name]);
+    await db('UPDATE users SET designation=$3 WHERE org_id=$1 AND designation=$2', [rows[0].org_id, rows[0].name, name]);
+    res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.delete('/api/staff-roles/:id', auth(['super_admin', 'org_admin']), async (req, res) => {
