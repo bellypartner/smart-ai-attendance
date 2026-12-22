@@ -1459,7 +1459,7 @@ function LeaveForm({employees, onSubmit}) {
         <option value="">Select employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
       </select>
       <select style={S.select} value={type} onChange={e=>setType(e.target.value)}>
-        <option value="casual">Casual leave</option><option value="half_day">Half Day</option><option value="unauthorized">Unauthorized leave</option><option value="noshow">No show</option>
+        <option value="casual">Casual leave (paid within quota)</option><option value="leave">Normal leave (deducted)</option><option value="sick">Sick leave (paid within quota)</option><option value="half_day">Half Day</option><option value="unauthorized">Unauthorized leave</option><option value="noshow">No show</option>
       </select>
       <input style={S.input} type="date" value={dt} onChange={e=>setDt(e.target.value)}/>
       <input style={S.input} placeholder="Reason (optional)" value={reason} onChange={e=>setReason(e.target.value)}/>
@@ -2088,7 +2088,7 @@ function DayStrip({y, m, byDate, leaveByDate, sundayOff}) {
         let tone="absent", lab="A";
         if(recs.some(r=>r.check_in_time)){ tone=recs.some(r=>r.is_late)?"late":"present"; lab=tone==="late"?"L":"P"; }
         else if(lv && dow===0){ if(sundayOff){ tone="off"; lab="—"; } else if(ds>=t){ tone="future"; lab="·"; } else { tone="absent"; lab="A"; } }
-        else if(lv){ tone=(lv.type==="unauthorized"||lv.type==="noshow")?"absent":"leave"; lab=lv.type==="half_day"?"H":lv.type==="casual"?"CL":lv.type==="sick"?"SL":lv.type==="unauthorized"?"UL":"NS"; }
+        else if(lv){ tone=(lv.type==="unauthorized"||lv.type==="noshow")?"absent":"leave"; lab=lv.type==="half_day"?"H":lv.type==="casual"?"CL":lv.type==="sick"?"SL":lv.type==="unauthorized"?"UL":lv.type==="leave"?"L":"NS"; }
         else if(ds>=t){ tone="future"; lab="·"; }
         else if(dow===0 && sundayOff){ tone="off"; lab="—"; }
         const P={present:["#047857","rgba(16,185,129,.30)"],late:["#b45309","rgba(245,158,11,.30)"],absent:["#be123c","rgba(244,63,94,.28)"],leave:["#6d28d9","rgba(139,92,246,.30)"],future:["#94a3b8","#f1f5f9"],off:["#64748b","#f1f5f9"]}[tone];
@@ -2324,8 +2324,8 @@ function AdminEditAtt({user, notify, activeOrgId}) {
 }
 
 function RolesManager({activeOrgId, notify, canDelete}) {
-  const [roles,setRoles]=useState([]), [name,setName]=useState("");
-  const load=()=>GET("/api/staff-roles",{org_id:activeOrgId}).then(r=>setRoles(r.roles||[])).catch(()=>{});
+  const [roles,setRoles]=useState([]), [name,setName]=useState(""), [loadErr,setLoadErr]=useState("");
+  const load=()=>GET("/api/staff-roles",{org_id:activeOrgId}).then(r=>{setRoles(r.roles||[]);setLoadErr("");}).catch(e=>setLoadErr(e.message||"Could not load"));
   useEffect(()=>{ if(activeOrgId) load(); },[activeOrgId]);
   const add=async()=>{ if(!name.trim()) return; try{ await POST("/api/staff-roles",{name:name.trim(),org_id:activeOrgId}); setName(""); load(); }catch(e){ notify(e.message,"error"); } };
   const del=async id=>{ if(!window.confirm("Remove this role from the list? Staff keep their current designation.")) return; try{ await DEL("/api/staff-roles/"+id); load(); }catch(e){ notify(e.message,"error"); } };
@@ -2333,7 +2333,7 @@ function RolesManager({activeOrgId, notify, canDelete}) {
   const ren=async()=>{ if(!ed||!ed.name.trim()) return; try{ await PATCH("/api/staff-roles/"+ed.id,{name:ed.name.trim()}); setEd(null); load(); notify("Role renamed ✓"); }catch(e){ notify(e.message,"error"); } };
   return(
     <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16,border:"1px solid #e2e8f0"}}>
-      <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:4}}>Staff roles</p>
+      <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:4}}>Staff roles</p>{loadErr&&<p style={{color:"#be123c",fontSize:13,fontWeight:700,marginBottom:8}}>Could not load: {loadErr}</p>}
       <p style={{color:"#475569",fontSize:13,marginBottom:10}}>Create job roles (Chef, Cashier, Delivery…) and pick them when adding staff.</p>
       <div style={{display:"flex",gap:8,marginBottom:10,maxWidth:480}}>
         <input style={{...S.input,marginBottom:0,flex:1}} placeholder="New role name" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()}/>
@@ -2583,7 +2583,7 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
       if (!r0 || !r0.check_in_time) return sOff ? { type: "future", label: "—", color: "#64748b", bg: "#f1f5f9" } : (date > today() ? { type: "future", label: "·", color: "#94a3b8", bg: "#f1f5f9" } : { type: "absent", label: "A", color: "#be123c", bg: "rgba(244,63,94,.26)" });
     }
     if (leave && dow0 !== 0) {
-      const lc = { half_day: { label:"H", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, sick: { label:"SL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, casual: { label:"CL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, unauthorized: { label:"UL", color:"#b91c1c", bg:"rgba(239,68,68,.14)" }, noshow: { label:"NS", color:"#c2410c", bg:"rgba(234,88,12,.16)" } };
+      const lc = { half_day: { label:"H", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, sick: { label:"SL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, casual: { label:"CL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, leave: { label:"L", color:"#475569", bg:"rgba(100,116,139,.16)" }, unauthorized: { label:"UL", color:"#b91c1c", bg:"rgba(239,68,68,.14)" }, noshow: { label:"NS", color:"#c2410c", bg:"rgba(234,88,12,.16)" } };
       return { type: "leave", ...(lc[leave.type] || { label: "L", color: "#6d28d9", bg: "rgba(139,92,246,.16)" }) };
     }
     const recs = getRecs(empId, date);
@@ -2864,7 +2864,8 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
   const [editForm, setEditForm] = useState({ type: "", reason: "", date: "" });
 
   const TYPE_CONFIG = {
-    casual:       { label: "Casual Leave",       color: "#1d4ed8", bg: "rgba(59,130,246,.14)" },
+    casual:       { label: "Casual Leave (paid in quota)",       color: "#1d4ed8", bg: "rgba(59,130,246,.14)" },
+    leave:        { label: "Normal Leave (deducted)", color: "#475569", bg: "rgba(100,116,139,.16)" },
     half_day:     { label: "Half Day", color: "#6d28d9", bg: "rgba(139,92,246,.16)" },
     unauthorized: { label: "Unauthorized Leave", color: "#b91c1c", bg: "rgba(239,68,68,.14)" },
     noshow:       { label: "No Show",            color: "#c2410c", bg: "rgba(234,88,12,.16)" },
@@ -4146,13 +4147,14 @@ function DeviceResetBox({empId, empName, notify}) {
 // ── JOB CATEGORIES MANAGER ────────────────────────────────────
 function JobCategoriesManager({notify, activeOrgId}) {
   const [cats, setCats] = useState([]);
+  const [loadErr, setLoadErr] = useState("");
   const [show, setShow] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({name:"",working_days_type:26,sunday_off:true,cl_per_month:2,sl_per_month:1,paid_off_days:0,description:""});
   const f=(k,v)=>setForm(p=>({...p,[k]:v}));
 
   const load=async()=>{
-    GET("/api/job-categories").then(c=>setCats(c||[])).catch(()=>{});
+    GET("/api/job-categories",{org_id:activeOrgId}).then(c=>{setCats(c||[]);setLoadErr("");}).catch(e=>setLoadErr(e.message||"Could not load"));
   };
   useEffect(()=>{if(activeOrgId)load();},[activeOrgId]);
 
@@ -4183,7 +4185,7 @@ function JobCategoriesManager({notify, activeOrgId}) {
   return(
     <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>👔 Job Categories</p>
+        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>👔 Job Categories</p>{loadErr&&<p style={{color:"#be123c",fontSize:13,fontWeight:700}}>Could not load: {loadErr}</p>}
         <button onClick={()=>{setShow(!show);setEditing(null);setForm({name:"",working_days_type:26,weekly_off:"sunday",sunday_off:true,cl_per_month:2,sl_per_month:1,paid_off_days:0,description:""}); }}
           style={{background:C.g100,border:"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:C.g700,fontWeight:700,fontSize:12}}>
           {show&&!editing?"Cancel":"+ Add Category"}
@@ -4191,7 +4193,7 @@ function JobCategoriesManager({notify, activeOrgId}) {
       </div>
       <p style={{color:C.gr500,fontSize:12,marginBottom:12}}>Define working schedules and leave entitlements per staff type</p>
 
-      {/* Existing categories */}
+      {!cats.length&&!loadErr&&<p style={{color:"#475569",fontSize:13,marginBottom:8}}>No categories yet. Create one "Sunday off" and one "7-day working".</p>}
       {cats.map(cat=>(
         <div key={cat.id} style={{background:C.g50,borderRadius:14,padding:12,marginBottom:8,border:`1px solid ${C.g200}`}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
@@ -4298,12 +4300,13 @@ function WorkedTime({cin, cout}) {
 // ── BRAND MANAGER ─────────────────────────────────────────────
 function BrandManager({notify, activeOrgId}) {
   const [brands, setBrands] = useState([]);
+  const [loadErr, setLoadErr] = useState("");
   const [show, setShow] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({name:"", description:""});
   const f=(k,v)=>setForm(p=>({...p,[k]:v}));
 
-  const load=()=>GET("/api/brands",{org_id:activeOrgId}).then(b=>setBrands(b||[])).catch(()=>{});
+  const load=()=>GET("/api/brands",{org_id:activeOrgId}).then(b=>{setBrands(b||[]);setLoadErr("");}).catch(e=>setLoadErr(e.message||"Could not load"));
   useEffect(()=>{if(activeOrgId)load();},[activeOrgId]);
 
   const save=async()=>{
@@ -4319,7 +4322,7 @@ function BrandManager({notify, activeOrgId}) {
   return(
     <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>🏷 Brands</p>
+        <p style={{color:C.g800,fontWeight:700,fontSize:15}}>🏷 Brands</p>{loadErr&&<p style={{color:"#be123c",fontSize:13,fontWeight:700,marginBottom:0}}>Could not load: {loadErr}</p>}
         <button onClick={()=>{setShow(!show);setEditing(null);setForm({name:"",description:""}); }}
           style={{background:C.g100,border:"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:C.g700,fontWeight:700,fontSize:12}}>
           {show&&!editing?"Cancel":"+ Add Brand"}

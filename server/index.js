@@ -94,6 +94,12 @@ const lastDayStr = (y, m) => `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).g
 const dkey = (d) => d instanceof Date ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}` : String(d).slice(0, 10);
 const distinctPresent = (att) => new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date))).size;
 // half-day leaves: each counts 0.5 once. If the person did not attend that day, the other half must not also count as a full absence.
+// casual/sick leave days (no attendance that day) are paid up to the category allowance; the rest deduct like absence. 'leave'/unauthorized/noshow never get credit.
+const leaveCredit = (att, lvs, sundayOff, clAllowed, slAllowed) => {
+  const pres = new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date)));
+  const cnt = (t) => new Set(lvs.filter(l => l.type === t).map(l => dkey(l.date)).filter(d => !pres.has(d) && !(sundayOff && new Date(d + 'T12:00:00Z').getUTCDay() === 0))).size;
+  return Math.min(cnt('casual'), Number(clAllowed || 0)) + Math.min(cnt('sick'), Number(slAllowed || 0));
+};
 const halfStats = (att, lvs, sundayOff) => {
   const pres = new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date)));
   const hd = new Set(lvs.filter(l => l.type === 'half_day').map(l => dkey(l.date)).filter(d => !(sundayOff && new Date(d + 'T12:00:00Z').getUTCDay() === 0)));
@@ -326,7 +332,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       LEFT JOIN users m ON m.id = u.manager_id
       WHERE u.org_id = $1
         AND u.role NOT IN ('super_admin')
-        ${(req.query.include_inactive === '1' || req.query.include_inactive === 'true') ? '' : "AND u.is_active = true AND u.status NOT IN ('relieved','terminated')"}
+        ${(req.query.include_inactive === '1' || req.query.include_inactive === 'true') ? '' : "AND u.is_active = true AND COALESCE(u.status,'active') NOT IN ('relieved','terminated')"}
         ${req.user.role === 'branch_admin' ? "AND u.branch_id = '" + req.user.branch_id + "'" : ''}
       ORDER BY u.name
     `, [oid]);
@@ -1185,7 +1191,7 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     const sunCount_ = (()=>{let c=0;const d=new Date(y,m-1,1);while(d.getMonth()===m-1){if(d.getDay()===0)c++;d.setDate(d.getDate()+1);}return c;})();
     const workingDaysInMonth = uRows[0]?.sunday_off ? daysInMth_ - sunCount_ : daysInMth_;
     const inProgress = lastDayStr(y, m) >= nowIST().date && from <= nowIST().date;
-    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!uRows[0]?.sunday_off, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt);
+    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!uRows[0]?.sunday_off, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt - leaveCredit(att, lvs, !!uRows[0]?.sunday_off, clAllowed, slAllowed));
     const deductedDays = Math.max(0, absentDays) + (halfDays * 0.5);
     const paidDays = Math.max(0, Math.min(30, 30 - deductedDays));
     const earnedGross = paidDays * dailyRate;
@@ -1252,7 +1258,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
                jc.sunday_off, jc.name AS job_category_name
           FROM users u LEFT JOIN branches b ON b.id=u.branch_id
           LEFT JOIN job_categories jc ON jc.id=u.job_category_id
-          WHERE u.org_id=$1 AND u.role IN ('employee','branch_admin') AND u.is_active=true AND u.status NOT IN ('relieved','terminated')
+          WHERE u.org_id=$1 AND u.role IN ('employee','branch_admin') AND u.is_active=true AND COALESCE(u.status,'active') NOT IN ('relieved','terminated')
           ${req.user.role === 'branch_admin' ? 'AND u.branch_id=$2' : ''}
           ORDER BY u.name`,
   req.user.role === 'branch_admin' ? [oid, req.user.branch_id] : [oid]),
@@ -1289,7 +1295,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       const wdm = 30;
       const dailyRate = emp.salary / wdm;
       // paidDays based on actual attendance
-      const absentDays = Math.max(0, elapsedWorkDays(y, m, !!isSundayOff, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt);
+      const absentDays = Math.max(0, elapsedWorkDays(y, m, !!isSundayOff, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt - leaveCredit(att, lvs, !!isSundayOff, clAllowed, slAllowed));
       const paidDays = Math.max(0, Math.min(30, 30 - (absentDays + halfDays * 0.5)));
       const earnedGross = paidDays * dailyRate;
       const excessLates = Math.max(0, lateDays - (s.max_allowed_lates_per_month || 3));
@@ -2128,7 +2134,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
     const earlyMins=earlyOuts.reduce((s,a)=>s+Number(a.early_mins||0),0);
     const clAllowed=Number(emp.cl_per_month||0), slAllowed=Number(emp.sl_per_month||0);
     const clExcess=Math.max(0,clUsed-clAllowed), slExcess=Math.max(0,slUsed-slAllowed);
-    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!cat_sunday_off, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt);
+    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!cat_sunday_off, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt - leaveCredit(att, lvs, !!cat_sunday_off, clAllowed, slAllowed));
     const deductedDays = Math.max(0, absentDays) + (halfDays * 0.5);
     const paidDays = Math.max(0, Math.min(30, 30 - deductedDays));
     const earnedGross = paidDays * dailyRate;
