@@ -93,6 +93,13 @@ const pad = (n) => String(n).padStart(2, '0');
 const lastDayStr = (y, m) => `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
 const dkey = (d) => d instanceof Date ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}` : String(d).slice(0, 10);
 const distinctPresent = (att) => new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date))).size;
+// half-day leaves: each counts 0.5 once. If the person did not attend that day, the other half must not also count as a full absence.
+const halfStats = (att, lvs, sundayOff) => {
+  const pres = new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date)));
+  const hd = new Set(lvs.filter(l => l.type === 'half_day').map(l => dkey(l.date)).filter(d => !(sundayOff && new Date(d + 'T12:00:00Z').getUTCDay() === 0)));
+  let noAtt = 0; hd.forEach(d => { if (!pres.has(d)) noAtt++; });
+  return { halfDays: hd.size, halfNoAtt: noAtt };
+};
 // working days that have actually elapsed (future days are not "absent"); today counts only if the person is present
 function elapsedWorkDays(y, m, sundayOff, presentToday) {
   const today = nowIST().date;
@@ -185,6 +192,7 @@ app.post('/api/auth/login', async (req, res) => {
         default_shift_id: u.default_shift_id,
         status: u.status, manager_id: u.manager_id,
         date_of_joining: u.date_of_joining,
+        sunday_off: u.sunday_off, gender: u.gender, photo: u.photo, is_field: u.is_field,
       },
     });
   } catch (e) {
@@ -308,7 +316,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       SELECT u.id, u.org_id, u.branch_id, u.name, u.phone, u.role,
              u.designation, u.salary, u.default_shift_id, u.is_active,
              u.status, u.manager_id, u.date_of_joining, u.employee_code,
-             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender,
+             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender, u.photo, jc.sunday_off,
              b.name AS branch_name, jc.name AS job_category_name, st.name AS default_shift_name,
              m.name AS manager_name
       FROM users u
@@ -668,7 +676,8 @@ app.get('/api/attendance', auth(), async (req, res) => {
              u.name AS employee_name, u.designation,
              b.name AS branch_name, st.name AS shift_name,
              st.start_time AS shift_start, st.end_time AS shift_end,
-             (SELECT b2.start_time::text FROM attendance_breaks b2 WHERE b2.record_id=ar.id AND b2.end_time IS NULL LIMIT 1) AS break_start
+             (SELECT b2.start_time::text FROM attendance_breaks b2 WHERE b2.record_id=ar.id AND b2.end_time IS NULL LIMIT 1) AS break_start,
+             (SELECT eb.name FROM users eb WHERE eb.id::text = ar.edited_by::text) AS edited_by_name
       FROM attendance_records ar
       JOIN users u ON u.id = ar.employee_id AND u.is_active = true
       LEFT JOIN branches b ON b.id = ar.branch_id
@@ -1153,7 +1162,8 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     const cat = catRows[0];
 
     const presentDays = distinctPresent(att);
-    const halfDays = lvs.filter(l => l.type === 'half_day').length;
+    const hs = halfStats(att, lvs, !!uRows[0]?.sunday_off);
+    const halfDays = hs.halfDays;
     const lateDays = att.filter(a => a.is_late && a.approval_status !== 'rejected').length;
     const clUsed = lvs.filter(l => l.type === 'casual').length;
     const slUsed = lvs.filter(l => l.type === 'sick').length;
@@ -1175,7 +1185,7 @@ app.get('/api/my-salary', auth(['employee','branch_admin']), async (req, res) =>
     const sunCount_ = (()=>{let c=0;const d=new Date(y,m-1,1);while(d.getMonth()===m-1){if(d.getDay()===0)c++;d.setDate(d.getDate()+1);}return c;})();
     const workingDaysInMonth = uRows[0]?.sunday_off ? daysInMth_ - sunCount_ : daysInMth_;
     const inProgress = lastDayStr(y, m) >= nowIST().date && from <= nowIST().date;
-    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!uRows[0]?.sunday_off, presentOn(att, nowIST().date)) - presentDays);
+    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!uRows[0]?.sunday_off, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt);
     const deductedDays = Math.max(0, absentDays) + (halfDays * 0.5);
     const paidDays = Math.max(0, Math.min(30, 30 - deductedDays));
     const earnedGross = paidDays * dailyRate;
@@ -1270,7 +1280,8 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       const noShows = lvs.filter(l => l.type === 'noshow').length;
       const casualUsed = lvs.filter(l => l.type === 'casual').length;
       const sickUsed = lvs.filter(l => l.type === 'sick').length;
-      const halfDays = lvs.filter(l => l.type === 'half_day').length;
+      const hs = halfStats(att, lvs, !!isSundayOff);
+      const halfDays = hs.halfDays;
       const clAllowed = Number(emp.cl_per_month||0);
       const slAllowed = Number(emp.sl_per_month||0);
       const clExcess = Math.max(0, casualUsed - clAllowed);
@@ -1278,7 +1289,7 @@ app.get('/api/salary-report', auth(['super_admin', 'org_admin', 'branch_admin'])
       const wdm = 30;
       const dailyRate = emp.salary / wdm;
       // paidDays based on actual attendance
-      const absentDays = Math.max(0, elapsedWorkDays(y, m, !!isSundayOff, presentOn(att, nowIST().date)) - presentDays);
+      const absentDays = Math.max(0, elapsedWorkDays(y, m, !!isSundayOff, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt);
       const paidDays = Math.max(0, Math.min(30, 30 - (absentDays + halfDays * 0.5)));
       const earnedGross = paidDays * dailyRate;
       const excessLates = Math.max(0, lateDays - (s.max_allowed_lates_per_month || 3));
@@ -2108,7 +2119,8 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
     const workingDaysInMonth = cat_sunday_off ? daysInMonth - sundaysInMonth : daysInMonth;
     const presentDays = distinctPresent(att);
     const lateDays=att.filter(a=>a.is_late).length;
-    const halfDays=lvs.filter(l=>l.type==='half_day').length;
+    const hs = halfStats(att, lvs, !!cat_sunday_off);
+    const halfDays=hs.halfDays;
     const clUsed=lvs.filter(l=>l.type==='casual').length;
     const slUsed=lvs.filter(l=>l.type==='sick').length;
     const unauthLeaves=lvs.filter(l=>l.type==='unauthorized').length;
@@ -2116,7 +2128,7 @@ app.get('/api/salary-slip', auth(), async (req, res) => {
     const earlyMins=earlyOuts.reduce((s,a)=>s+Number(a.early_mins||0),0);
     const clAllowed=Number(emp.cl_per_month||0), slAllowed=Number(emp.sl_per_month||0);
     const clExcess=Math.max(0,clUsed-clAllowed), slExcess=Math.max(0,slUsed-slAllowed);
-    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!cat_sunday_off, presentOn(att, nowIST().date)) - presentDays);
+    const absentDays = Math.max(0, elapsedWorkDays(y, m, !!cat_sunday_off, presentOn(att, nowIST().date)) - presentDays - hs.halfNoAtt);
     const deductedDays = Math.max(0, absentDays) + (halfDays * 0.5);
     const paidDays = Math.max(0, Math.min(30, 30 - deductedDays));
     const earnedGross = paidDays * dailyRate;
@@ -2277,13 +2289,16 @@ app.post('/api/attendance/missed-checkout', auth(['employee','branch_admin']), a
 app.get('/api/checkout-requests', auth(MGR_ROLES), async (req, res) => {
   try {
     const oid = orgId(req);
-    const params = [oid, req.query.status || 'pending'];
+    const decided = req.query.status === 'decided';
+    const params = [oid];
+    if (!decided) params.push(req.query.status || 'pending');
     let sql = `SELECT cr.*, u.name AS employee_name, u.designation, ar.date::text AS date,
-        ar.check_in_time::text AS check_in_time, st.end_time::text AS shift_end
+        ar.check_in_time::text AS check_in_time, ar.check_out_time::text AS check_out_time, st.end_time::text AS shift_end,
+        (SELECT d.name FROM users d WHERE d.id::text = cr.decided_by::text) AS decided_by_name
       FROM checkout_requests cr JOIN users u ON u.id=cr.employee_id
       JOIN attendance_records ar ON ar.id=cr.record_id LEFT JOIN shift_templates st ON st.id=ar.shift_id
-      WHERE cr.org_id=$1 AND cr.status=$2`;
-    if (req.user.role === 'branch_admin') { params.push(req.user.branch_id); sql += ` AND u.branch_id=$${params.length}`; }
+      WHERE cr.org_id=$1 AND ${decided ? "cr.status IN ('approved','rejected')" : 'cr.status=$2'}`;
+    if (req.user.role === 'branch_admin') { params.push(req.user.branch_id, req.user.id); sql += ` AND (u.branch_id=$${params.length-1} OR u.manager_id::text=$${params.length}::text)`; }
     const { rows } = await db(sql + ' ORDER BY cr.created_at DESC LIMIT 200', params);
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2293,12 +2308,12 @@ app.patch('/api/checkout-requests/:id', auth(MGR_ROLES), async (req, res) => {
   try {
     const { action, time, waive_penalty } = req.body || {};
     const { rows } = await db(
-      `SELECT cr.*, u.branch_id, ar.date::text AS rdate, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm
+      `SELECT cr.*, u.branch_id, u.manager_id AS mgr, ar.date::text AS rdate, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm
        FROM checkout_requests cr JOIN users u ON u.id=cr.employee_id JOIN attendance_records ar ON ar.id=cr.record_id
        WHERE cr.id=$1 AND cr.status='pending'`, [req.params.id]);
     const cr = rows[0];
     if (!cr) return res.status(404).json({ error: 'Request not found or already handled' });
-    if (req.user.role === 'branch_admin' && (cr.branch_id !== req.user.branch_id || cr.employee_id === req.user.id))
+    if (req.user.role === 'branch_admin' && ((cr.branch_id !== req.user.branch_id && String(cr.mgr) !== String(req.user.id)) || cr.employee_id === req.user.id))
       return res.status(403).json({ error: 'Not allowed' });
     if (action === 'reject') {
       await db(`UPDATE checkout_requests SET status='rejected', decided_by=$2, decided_at=now() WHERE id=$1`, [cr.id, req.user.id]);
@@ -2309,8 +2324,8 @@ app.patch('/api/checkout-requests/:id', auth(MGR_ROLES), async (req, res) => {
     const diff = toMins(out) - toMins(String(cr.cin).slice(0, 5));
     const worked = Math.max(0, (diff < 0 ? diff + 1440 : diff) - Number(cr.bm));
     await db(`UPDATE attendance_records SET check_out_time=$2, worked_mins=$3, checkout_type='manager_approved',
-              is_auto_checkout=false, missed_checkout=true, notes=COALESCE(notes||' · ','')||'Missed check-out approved by manager' WHERE id=$1`,
-      [cr.record_id, out, worked]);
+              is_auto_checkout=false, missed_checkout=true, admin_edited=true, edited_by=$4, edited_at=now(), notes=COALESCE(notes||' · ','')||'Missed check-out approved by '||$5 WHERE id=$1`,
+      [cr.record_id, out, worked, req.user.id, req.user.name]);
     await db(`UPDATE checkout_requests SET status='approved', decided_by=$2, decided_at=now(), approved_time=$3 WHERE id=$1`, [cr.id, req.user.id, out]);
     let penalty = 0;
     if (!waive_penalty) {
@@ -2325,6 +2340,45 @@ app.patch('/api/checkout-requests/:id', auth(MGR_ROLES), async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── staff photo (selfie) ─────────────────────────────────────
+app.post('/api/employees/:id/photo', auth(), async (req, res) => {
+  try {
+    const { photo } = req.body || {};
+    const self = String(req.params.id) === String(req.user.id);
+    if (!self && !['super_admin', 'org_admin', 'branch_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Not allowed' });
+    if (photo && (typeof photo !== 'string' || !photo.startsWith('data:image/') || photo.length > 400000)) return res.status(400).json({ error: 'Invalid or too large image' });
+    const r = await db('UPDATE users SET photo=$2 WHERE id=$1' + (self || req.user.role === 'super_admin' ? '' : ' AND org_id=$3'), self || req.user.role === 'super_admin' ? [req.params.id, photo || null] : [req.params.id, photo || null, req.user.org_id]);
+    if (!r.rowCount) return res.status(404).json({ error: 'Employee not found' });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── staff roles (selectable job roles, created by admins) ─────
+app.get('/api/staff-roles', auth(), async (req, res) => {
+  try {
+    const oid = orgId(req) || req.user.org_id;
+    const { rows } = await db('SELECT id, name FROM staff_roles WHERE org_id=$1 ORDER BY name', [oid]);
+    const { rows: used } = await db(`SELECT DISTINCT designation AS name FROM users WHERE org_id=$1 AND designation IS NOT NULL AND designation<>''`, [oid]);
+    const have = new Set(rows.map(r => r.name.toLowerCase()));
+    res.json({ roles: rows, used: used.map(u => u.name).filter(n => !have.has(String(n).toLowerCase())) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/staff-roles', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim().slice(0, 60);
+    if (!name) return res.status(400).json({ error: 'Role name required' });
+    const oid = orgId(req) || req.user.org_id;
+    const ex = await db('SELECT id, name FROM staff_roles WHERE org_id=$1 AND lower(name)=lower($2)', [oid, name]);
+    if (ex.rows[0]) return res.json(ex.rows[0]);
+    const { rows } = await db('INSERT INTO staff_roles (org_id, name) VALUES ($1,$2) RETURNING id, name', [oid, name]);
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/staff-roles/:id', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try { await db('DELETE FROM staff_roles WHERE id=$1', [req.params.id]); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── schema bootstrap (idempotent) ────────────────────────────
 async function ensureSchema() {
   try {
@@ -2335,6 +2389,8 @@ async function ensureSchema() {
     const pk = idT === 'uuid' ? 'uuid PRIMARY KEY DEFAULT gen_random_uuid()' : 'SERIAL PRIMARY KEY';
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_field boolean DEFAULT false`);
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS gender text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS photo text`);
+    await db(`CREATE TABLE IF NOT EXISTS staff_roles (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, name text NOT NULL, created_at timestamptz DEFAULT now())`);
     await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS missed_checkout_penalty numeric DEFAULT 50`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS break_mins integer DEFAULT 0`);

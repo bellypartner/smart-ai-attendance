@@ -615,6 +615,8 @@ function EmpHome({user, branch, todayAtt, pending, loading, onScan, onFieldCheck
   const [, setTick] = useState(0);
   const [mTime, setMTime] = useState("");
   const [mReason, setMReason] = useState("");
+  const [myPhoto, setMyPhoto] = useState(user.photo||null);
+  const [showPhoto, setShowPhoto] = useState(false);
   useEffect(()=>{ const t=setInterval(()=>setTick(x=>x+1),30000); return ()=>clearInterval(t); },[]);
   useEffect(()=>{ if(pending?.record) setMTime(String(pending.record.shift_end||"18:00").slice(0,5)); },[pending?.record?.id]);
 
@@ -656,8 +658,9 @@ function EmpHome({user, branch, todayAtt, pending, loading, onScan, onFieldCheck
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",position:"relative"}}>
           <div>
             <p style={{color:"rgba(255,255,255,.75)",fontSize:13,fontWeight:500}}>{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</p>
-            <h2 style={{color:"#fff",fontSize:24,fontWeight:700,margin:"4px 0 2px",letterSpacing:"-.3px"}}>{greet}, {user.name?.split(" ")[0]}</h2>
-            <p style={{color:"rgba(255,255,255,.8)",fontSize:13.5}}>{user.designation} · {branch?.name||user.branch_name}{isField?" · Field staff":""}</p>
+            <div style={{display:"flex",alignItems:"center",gap:10,margin:"4px 0 4px"}}><GenderAvatar g={user.gender} size={46} photo={myPhoto}/><h2 style={{color:"#fff",fontSize:24,fontWeight:700,letterSpacing:"-.3px"}}>{greet}, {user.name?.split(" ")[0]}</h2></div>
+            <p style={{color:"rgba(255,255,255,.8)",fontSize:13.5}}>{user.designation} · {branch?.name||user.branch_name}{isField?" · Field staff":""} · <button onClick={()=>setShowPhoto(v=>!v)} style={{background:"none",border:"none",color:"#6ee7b7",fontWeight:700,cursor:"pointer",fontSize:13.5,padding:0}}>{myPhoto?"Change photo":"Add photo"}</button></p>
+            {showPhoto&&<div style={{marginTop:10,background:"rgba(255,255,255,.95)",borderRadius:12,padding:10}}><PhotoPicker empId={user.id} photo={myPhoto} g={user.gender} size={44} onDone={d=>{setMyPhoto(d);setShowPhoto(false);}} notify={()=>{}}/></div>}
           </div>
           <span style={{background:"#ecfdf5",color:"#065f46",fontSize:12,padding:"4px 11px",borderRadius:20,fontWeight:700}}>{sc.label}</span>
         </div>
@@ -1135,8 +1138,21 @@ function CheckoutApprovals({user, notify, activeOrgId}) {
       notify(action==="reject"?"Rejected":res.penalty?`Approved · ₹${res.penalty} penalty applied`:"Approved"); load();
     } catch(e) { notify(e.message,"error"); }
   };
-  if(!rows.length) return null;
-  return(
+  const [hist,setHist]=useState([]), [showH,setShowH]=useState(false);
+  useEffect(()=>{ if(showH&&activeOrgId) GET("/api/checkout-requests",{org_id:activeOrgId,status:"decided"}).then(r=>setHist(r||[])).catch(()=>{}); },[showH,activeOrgId,rows.length]);
+  const histBox=(
+    <div style={{padding:"12px 20px 0"}}>
+      <button onClick={()=>setShowH(v=>!v)} style={{...S.outline,minHeight:38}}>{showH?"Hide":"Show"} correction history</button>
+      {showH&&<div style={{marginTop:10,background:C.card,border:"1px solid #e2e8f0",borderRadius:14,overflow:"hidden"}}>
+        {hist.length===0&&<p style={{padding:14,color:"#475569",fontSize:13.5}}>No decisions yet.</p>}
+        {hist.map(h=><div key={h.id} style={{padding:"10px 14px",borderBottom:"1px solid #f1f5f9",fontSize:13.5,color:"#0f172a"}}>
+          <b>{h.employee_name}</b> · {h.date} · {h.status==="approved"?`out ${String(h.check_out_time||h.approved_time||"").slice(0,5)}`:"rejected"}
+          <span style={{color:h.status==="approved"?"#b45309":"#be123c",fontWeight:700}}> · {h.status==="approved"?"Corrected":"Rejected"} by {h.decided_by_name||"—"}</span>
+        </div>)}
+      </div>}
+    </div>);
+  if(!rows.length) return histBox;
+  return(<>
     <div style={{padding:"20px 20px 0"}}>
       <h3 style={{color:"#0f172a",fontSize:17,fontWeight:700,marginBottom:10}}>Missed check-out approvals <span style={{background:"#be123c",color:"#fff",borderRadius:20,fontSize:12.5,padding:"1px 9px",marginLeft:6}}>{rows.length}</span></h3>
       {rows.map(r=>(
@@ -1152,7 +1168,8 @@ function CheckoutApprovals({user, notify, activeOrgId}) {
           </div>
         </div>))}
     </div>
-  );
+    {histBox}
+  </>);
 }
 
 function ModeToggle({personalMode, setPersonalMode}) {
@@ -1419,7 +1436,41 @@ function LeaveForm({employees, onSubmit}) {
   );
 }
 
-function GenderAvatar({g, size=44}) {
+function resizePhoto(file, max=192){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onerror=()=>rej(new Error("Could not read image"));
+    r.onload=()=>{ const im=new Image(); im.onerror=()=>rej(new Error("Not an image"));
+      im.onload=()=>{ const k=Math.min(1,max/Math.min(im.width,im.height)); const w=Math.round(im.width*k),h=Math.round(im.height*k);
+        const sq=Math.min(w,h), c=document.createElement("canvas"); c.width=c.height=sq;
+        c.getContext("2d").drawImage(im,(w-sq)/2*-1,(h-sq)/2*-1,w,h); res(c.toDataURL("image/jpeg",0.8)); };
+      im.src=r.result; };
+    r.readAsDataURL(file);
+  });
+}
+function PhotoPicker({empId, photo, g, size=64, notify, onDone, selfie}) {
+  const [busy,setBusy]=useState(false);
+  const pick=async e=>{
+    const f=e.target.files&&e.target.files[0]; if(!f) return;
+    setBusy(true);
+    try{ const d=await resizePhoto(f); await POST("/api/employees/"+empId+"/photo",{photo:d}); onDone&&onDone(d); notify&&notify("Photo updated ✓"); }
+    catch(err){ notify&&notify(err.message||"Upload failed","error"); }
+    finally{ setBusy(false); e.target.value=""; }
+  };
+  const btn={display:"inline-flex",alignItems:"center",justifyContent:"center",minHeight:36,padding:"0 12px",borderRadius:10,border:"1px solid #cbd5e1",background:"#fff",color:"#0f172a",fontSize:13,fontWeight:600,cursor:"pointer"};
+  return(
+    <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+      <GenderAvatar g={g} size={size} photo={photo}/>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <label style={btn}>{busy?"Uploading…":"📷 Take selfie"}<input type="file" accept="image/*" capture="user" onChange={pick} style={{display:"none"}} disabled={busy}/></label>
+        <label style={btn}>🖼 Upload photo<input type="file" accept="image/*" onChange={pick} style={{display:"none"}} disabled={busy}/></label>
+      </div>
+    </div>
+  );
+}
+
+function GenderAvatar({g, size=44, photo}) {
+  if(photo) return <img src={photo} alt="" style={{width:size,height:size,minWidth:size,borderRadius:"50%",objectFit:"cover",border:`2px solid ${g==="female"?"#db2777":g==="male"?"#2563eb":"#64748b"}`,display:"inline-block"}}/>;
   const c = g==="female" ? "#db2777" : g==="male" ? "#2563eb" : "#64748b";
   const bg = g==="female" ? "#fce7f3" : g==="male" ? "#dbeafe" : "#e2e8f0";
   return(
@@ -1512,7 +1563,7 @@ function AdminStaff({user, notify, activeOrgId}) {
     return(
       <button key={e.id} onClick={()=>setModal({emp:e})} title={`${e.name} · ${e.designation||""}`}
         style={{width:76,background:"transparent",border:"none",padding:"2px 0",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,opacity:gone?.55:1,filter:gone?"grayscale(.8)":"none"}}>
-        <GenderAvatar g={g} size={54}/>
+        <GenderAvatar g={g} size={54} photo={e.photo}/>
         <span style={{fontSize:12,fontWeight:600,color:"#0f172a",lineHeight:1.2,textAlign:"center",maxWidth:76,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{e.name}</span>
       </button>);
   };
@@ -1553,7 +1604,7 @@ function AdminStaff({user, notify, activeOrgId}) {
         <div style={{position:"fixed",inset:0,background:"rgba(15,23,42,.55)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:300,padding:12}} onClick={()=>setModal(null)}>
           <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:18,width:"100%",maxWidth:780,maxHeight:"92vh",overflowY:"auto",padding:20,boxShadow:"0 24px 60px rgba(0,0,0,.35)",animation:"fadeUp .25s ease"}}>
             <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12,flexWrap:"wrap"}}>
-              {me?<GenderAvatar g={mg} size={48}/>:null}
+              {me?<GenderAvatar g={mg} size={48} photo={me.photo}/>:null}
               <div style={{flex:1,minWidth:160}}>
                 <p style={{fontWeight:700,fontSize:17,color:"#0f172a"}}>{me?me.name:"Add new staff"}</p>
                 {me&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
@@ -1667,14 +1718,32 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
     job_category_id:emp?.job_category_id||"",is_field:!!emp?.is_field,gender:emp?.gender||"",
   });
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  const [roleList,setRoleList]=useState([]);
+  const [photo,setPhoto]=useState(emp?.photo||null);
+  const loadRoles=()=>GET("/api/staff-roles",{org_id:activeOrgId}).then(r=>setRoleList([...(r.roles||[]).map(x=>x.name),...(r.used||[])])).catch(()=>{});
+  useEffect(()=>{ loadRoles(); },[activeOrgId]);
+  const addRole=async()=>{
+    const n=(window.prompt?window.prompt("New role name (e.g. Chef, Cashier, Delivery Partner)"):"")||"";
+    if(!n.trim()) return;
+    try{ const r=await POST("/api/staff-roles",{name:n.trim(),org_id:activeOrgId}); await loadRoles(); set("designation",r.name); }
+    catch(e){ notify(e.message,"error"); }
+  };
+  const roleOpts=Array.from(new Set([...(roleList||[]),...(f.designation?[f.designation]:[])]));
   const inp=(k,label,t="text")=><div key={k}><label style={S.label}>{label}</label><input style={S.input} type={t} placeholder={label} value={f[k]} onChange={e=>set(k,e.target.value)}/></div>;
   const gbtn=(v,label,c)=><button key={v} type="button" onClick={()=>set("gender",f.gender===v?"":v)} style={{flex:1,minHeight:42,borderRadius:12,cursor:"pointer",fontWeight:700,fontSize:14,border:`1.5px solid ${f.gender===v?c:"#cbd5e1"}`,background:f.gender===v?`${c}16`:"#fff",color:f.gender===v?c:"#475569"}}>{label}</button>;
   return(
     <div>
+      {isEdit&&<div style={{marginBottom:12}}><PhotoPicker empId={emp.id} photo={photo} g={f.gender} size={56} notify={notify} onDone={d=>{setPhoto(d);emp.photo=d;}}/></div>}
       <label style={S.label}>Gender</label>
       <div style={{display:"flex",gap:8,marginBottom:12,maxWidth:360}}>{gbtn("male","♂  Male","#1d4ed8")}{gbtn("female","♀  Female","#be185d")}</div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",columnGap:14}}>
-        {inp("name","Full Name")}{inp("phone","Phone Number","tel")}{inp("designation","Designation")}{inp("salary","Monthly Salary (₹)","number")}
+        {inp("name","Full Name")}{inp("phone","Phone Number","tel")}<div><label style={S.label}>Role / Designation</label>
+          <div style={{display:"flex",gap:6}}>
+            <select style={{...S.select,flex:1}} value={f.designation} onChange={e=>set("designation",e.target.value)}>
+              <option value="">Select role</option>{roleOpts.map(r=><option key={r} value={r}>{r}</option>)}
+            </select>
+            <button type="button" onClick={addRole} title="Create new role" style={{minHeight:42,padding:"0 12px",borderRadius:10,border:"1px solid #cbd5e1",background:"#fff",fontWeight:700,cursor:"pointer",marginBottom:12}}>+ New</button>
+          </div></div>{inp("salary","Monthly Salary (₹)","number")}
         {inp("employee_code","Employee Code")}{inp("date_of_joining","Date of Joining","date")}
         {!isEdit&&<div><label style={S.label}>Password</label><input style={S.input} type="password" placeholder="Default password" value={f.password} onChange={e=>set("password",e.target.value)}/></div>}
         <div><label style={S.label}>Branch</label>
@@ -1986,6 +2055,7 @@ function DayStrip({y, m, byDate, leaveByDate, sundayOff}) {
         const recs=byDate[ds]||[], lv=leaveByDate[ds];
         let tone="absent", lab="A";
         if(recs.some(r=>r.check_in_time)){ tone=recs.some(r=>r.is_late)?"late":"present"; lab=tone==="late"?"L":"P"; }
+        else if(lv && dow===0){ if(sundayOff){ tone="off"; lab="—"; } else if(ds>=t){ tone="future"; lab="·"; } else { tone="absent"; lab="A"; } }
         else if(lv){ tone=(lv.type==="unauthorized"||lv.type==="noshow")?"absent":"leave"; lab=lv.type==="half_day"?"H":lv.type==="casual"?"CL":lv.type==="sick"?"SL":lv.type==="unauthorized"?"UL":"NS"; }
         else if(ds>=t){ tone="future"; lab="·"; }
         else if(dow===0 && sundayOff){ tone="off"; lab="—"; }
@@ -2221,6 +2291,28 @@ function AdminEditAtt({user, notify, activeOrgId}) {
   );
 }
 
+function RolesManager({activeOrgId, notify, canDelete}) {
+  const [roles,setRoles]=useState([]), [name,setName]=useState("");
+  const load=()=>GET("/api/staff-roles",{org_id:activeOrgId}).then(r=>setRoles(r.roles||[])).catch(()=>{});
+  useEffect(()=>{ if(activeOrgId) load(); },[activeOrgId]);
+  const add=async()=>{ if(!name.trim()) return; try{ await POST("/api/staff-roles",{name:name.trim(),org_id:activeOrgId}); setName(""); load(); }catch(e){ notify(e.message,"error"); } };
+  const del=async id=>{ try{ await DEL("/api/staff-roles/"+id); load(); }catch(e){ notify(e.message,"error"); } };
+  return(
+    <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16,border:"1px solid #e2e8f0"}}>
+      <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:4}}>Staff roles</p>
+      <p style={{color:"#475569",fontSize:13,marginBottom:10}}>Create job roles (Chef, Cashier, Delivery…) and pick them when adding staff.</p>
+      <div style={{display:"flex",gap:8,marginBottom:10,maxWidth:480}}>
+        <input style={{...S.input,marginBottom:0,flex:1}} placeholder="New role name" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()}/>
+        <button style={{...S.btn,width:"auto",marginTop:0,padding:"0 16px"}} onClick={add}>Add</button>
+      </div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+        {roles.length===0&&<span style={{color:"#475569",fontSize:13}}>No roles yet.</span>}
+        {roles.map(r=><span key={r.id} style={{display:"inline-flex",alignItems:"center",gap:6,background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:20,padding:"4px 6px 4px 12px",fontSize:13,fontWeight:600,color:"#0f172a"}}>{r.name}{canDelete&&<button onClick={()=>del(r.id)} aria-label="Remove role" style={{border:"none",background:"#e2e8f0",borderRadius:"50%",width:20,height:20,cursor:"pointer",fontSize:12,lineHeight:1}}>×</button>}</span>)}
+      </div>
+    </div>
+  );
+}
+
 function AdminSettings({user, notify, activeOrgId}) {
   const [settings,setSettings]=useState(null), [branches,setBranches]=useState([]), [loading,setLoading]=useState(true);
   const [brName,setBrName]=useState(""), [brAddr,setBrAddr]=useState(""), [brLat,setBrLat]=useState(""), [brLng,setBrLng]=useState(""), [brR,setBrR]=useState("200");
@@ -2252,6 +2344,7 @@ function AdminSettings({user, notify, activeOrgId}) {
   return(
     <div style={{padding:20}}>
       <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:16}}>Settings</h2>
+      <RolesManager activeOrgId={activeOrgId} notify={notify} canDelete={user.role==='super_admin'||user.role==='org_admin'}/>
       <div style={{background:C.card,borderRadius:16,padding:16,marginBottom:16,border:"1px solid #e2e8f0"}}>
         <div className="fieldgrid">{fields.map(([k,l])=>(
           <div key={k}>
@@ -2413,8 +2506,14 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
 
   const getStatus = (empId, date) => {
     const leave = getLeave(empId, date);
-    if (leave) {
-      const lc = { casual: { label:"CL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, unauthorized: { label:"UL", color:"#b91c1c", bg:"rgba(239,68,68,.14)" }, noshow: { label:"NS", color:"#c2410c", bg:"rgba(234,88,12,.16)" } };
+    const dow0 = new Date(date + "T12:00:00").getDay();
+    const sOff = dow0 === 0 && !!employees.find(e => e.id === empId)?.sunday_off;
+    if (leave && dow0 === 0) {
+      const r0 = getRecs(empId, date)[0];
+      if (!r0 || !r0.check_in_time) return sOff ? { type: "future", label: "—", color: "#64748b", bg: "#f1f5f9" } : (date > today() ? { type: "future", label: "·", color: "#94a3b8", bg: "#f1f5f9" } : { type: "absent", label: "A", color: "#be123c", bg: "rgba(244,63,94,.26)" });
+    }
+    if (leave && dow0 !== 0) {
+      const lc = { half_day: { label:"H", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, sick: { label:"SL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, casual: { label:"CL", color:"#6d28d9", bg:"rgba(139,92,246,.16)" }, unauthorized: { label:"UL", color:"#b91c1c", bg:"rgba(239,68,68,.14)" }, noshow: { label:"NS", color:"#c2410c", bg:"rgba(234,88,12,.16)" } };
       return { type: "leave", ...(lc[leave.type] || { label: "L", color: "#6d28d9", bg: "rgba(139,92,246,.16)" }) };
     }
     const recs = getRecs(empId, date);
@@ -2424,13 +2523,14 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
         ? { type: "late", label: "L", color: "#b45309", bg: "rgba(245,158,11,.26)", rec }
         : { type: "present", label: "P", color: "#047857", bg: "rgba(16,185,129,.26)", rec };
     }
+    if (sOff) return { type: "future", label: "—", color: "#64748b", bg: "#f1f5f9" };
     if (date > today()) return { type: "future", label: "·", color: "#94a3b8", bg: "#f1f5f9" };
     return { type: "absent", label: "A", color: "#be123c", bg: "rgba(244,63,94,.26)" };
   };
 
   const openEdit = (empId, date, empName) => {
     const rec = getRec(empId, date);
-    setEditRec({ employee_id: empId, date, name: empName });
+    setEditRec({ employee_id: empId, date, name: empName, by: rec?.admin_edited ? (rec.edited_by_name||"admin") : null, byAt: rec?.edited_at });
     setEditForm({
       cin: rec?.check_in_time ? String(rec.check_in_time).slice(0, 5) : "",
       cout: rec?.check_out_time ? String(rec.check_out_time).slice(0, 5) : "",
@@ -2630,6 +2730,7 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
               <div>
                 <p style={{ color: "#047857", fontWeight:700, fontSize: 17 }}>Edit Attendance</p>
                 <p style={{ color: "#475569", fontSize: 13 }}>{editRec.name} · {fmtDF(editRec.date)}</p>
+                {editRec.by&&<p style={{ color: "#b45309", fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>✎ Corrected by {editRec.by}{editRec.byAt?` · ${new Date(editRec.byAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:""}</p>}
               </div>
               <button onClick={() => setEditRec(null)} style={{ background: "rgba(34,197,94,.14)", border: "none", borderRadius: 10, width: 36, height: 36, cursor: "pointer", color: "#15803d", fontSize: 16 }}>✕</button>
             </div>
@@ -2927,7 +3028,9 @@ function AdminDailyBoard({ notify, activeOrgId }) {
   const getEmpStatus = (emp) => {
     const rec = records.find(r => r.employee_id === emp.id && r.check_in_time);
     const leave = leaves.find(l => l.employee_id === emp.id);
-    if (leave) return { status: "leave", type: leave.type, reason: leave.reason };
+    const sun = new Date().getDay() === 0;
+    if (sun && !rec) return emp.sunday_off ? { status: "leave", type: "holiday", reason: "Weekly off" } : { status: "absent" };
+    if (leave && !(sun && !emp.sunday_off)) return { status: "leave", type: leave.type, reason: leave.reason };
     if (rec) return {
       status: rec.is_late ? "late" : "present", rec,
       cin: String(rec.check_in_time || "").slice(0, 5),
@@ -3462,8 +3565,15 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
   const getDayStatus = (day) => {
     const ds = `${y}-${pad(m)}-${pad(day)}`;
     const d = new Date(ds + "T12:00:00");
-    if (d.getDay() === 0) return "sunday";
+    const sunOff = isAdmin ? !!employees.find(e => e.id === selEmp)?.sunday_off : !!user.sunday_off;
+    const recS = records.find(r => String(r.date).split("T")[0] === ds && r.check_in_time);
+    if (d.getDay() === 0) {
+      if (recS) return recS.is_late ? "late" : "present";
+      if (sunOff) return "sunday";
+      return d <= new Date() ? "absent" : "future";
+    }
     const leave = leaves.find(l => String(l.date).split("T")[0] === ds);
+    if (leave && leave.type === "half_day") return "half";
     if (leave) return leave.type === "casual" ? "casual" : leave.type === "unauthorized" ? "unauthorized" : "leave";
     const rec = records.find(r => String(r.date).split("T")[0] === ds && r.check_in_time);
     if (rec) return rec.is_late ? "late" : "present";
@@ -3478,6 +3588,7 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
     casual:       { bg: "rgba(139,92,246,.16)", color: "#6d28d9", border: "#6d28d9", label: "CL" },
     unauthorized: { bg: "rgba(239,68,68,.14)", color: "#b91c1c", border: "#b91c1c", label: "UL" },
     leave:        { bg: "#f1f5f9", color: "#475569", border: "#cbd5e1", label: "L" },
+    half:         { bg: "rgba(139,92,246,.10)", color: "#6d28d9", border: "#8b5cf6", label: "H" },
     sunday:       { bg: "#f1f5f9", color: "#cbd5e1", border: "#e2e8f0", label: "—" },
     future:       { bg: "#fff", color: "#cbd5e1", border: "#f1f5f9", label: "" },
   };
@@ -3521,7 +3632,7 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
         {[["Present", (counts.present || 0) + (counts.late || 0), "#15803d"],
           ["Late", counts.late || 0, "#b45309"],
           ["Absent", counts.absent || 0, "#b91c1c"],
-          ["Leave", (counts.casual || 0) + (counts.unauthorized || 0) + (counts.leave || 0), "#6d28d9"]
+          ["Leave", (counts.casual || 0) + (counts.unauthorized || 0) + (counts.leave || 0) + (counts.half || 0)*0.5, "#6d28d9"]
         ].map(([l, v, c]) => (
           <div key={l} style={{ background: C.card, borderRadius: 12, padding: "10px 6px", textAlign: "center", boxShadow: `0 2px 6px rgba(15,23,42,.10)` }}>
             <p style={{ color: c, fontSize: 20, fontWeight:700 }}>{v}</p>
@@ -3610,7 +3721,7 @@ function HierarchyTable({ user, notify, activeOrgId }) {
         onDrop={ev => { ev.preventDefault(); ev.stopPropagation(); const id = ev.dataTransfer.getData("text/plain") || dragId; setOver(null); setDragId(null); move(id, e.id); }}
         onClick={() => { if (!canEdit) return; if (sel && sel!==e.id) move(sel, e.id); else setSel(isSel ? null : e.id); }}
         style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"4px 12px 4px 5px", borderRadius:999, background:isOver?"#d1fae5":isSel?"#fef3c7":"#fff", border:`1.5px solid ${isOver?"#047857":isSel?"#b45309":"#cbd5e1"}`, cursor:canEdit?"grab":"default", opacity:dragId===e.id?.4:1, boxShadow:"0 1px 2px rgba(15,23,42,.06)", userSelect:"none" }}>
-        <GenderAvatar g={e.gender} size={32}/>
+        <GenderAvatar g={e.gender} size={32} photo={e.photo}/>
         <div style={{ lineHeight:1.15 }}>
           <div style={{ fontSize:13, fontWeight:700, color:"#0f172a", whiteSpace:"nowrap" }}>{e.name}</div>
           <div style={{ fontSize:12, color:"#475569", whiteSpace:"nowrap" }}>{ROLE_CFG[e.role]?.label||""}{e.designation?` · ${e.designation}`:""}{n?` · ${n} report${n>1?"s":""}`:""}</div>
