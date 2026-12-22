@@ -1140,6 +1140,37 @@ function CheckoutApprovals({user, notify, activeOrgId}) {
   };
   const [hist,setHist]=useState([]), [showH,setShowH]=useState(false);
   useEffect(()=>{ if(showH&&activeOrgId) GET("/api/checkout-requests",{org_id:activeOrgId,status:"decided"}).then(r=>setHist(r||[])).catch(()=>{}); },[showH,activeOrgId,rows.length]);
+  const ty=new Date().getFullYear(), tm=new Date().getMonth()+1;
+  const [bk,setBk]=useState({from:`${ty}-${pad(tm)}-01`,to:today(),use:"shift_end",time:"18:00",ign:true});
+  const [bkInfo,setBkInfo]=useState(null), [showB,setShowB]=useState(false);
+  const bkCall=async dry=>{
+    try{
+      const r=await POST("/api/attendance/bulk-close",{...bk,ignore_before:bk.ign,dry,org_id:activeOrgId});
+      if(dry) setBkInfo(r); else { notify(`Closed ${r.closed} check-outs${r.ignored?` · ${r.ignored} older ignored`:""}`); setBkInfo(null); load(); }
+    }catch(e){ notify(e.message,"error"); }
+  };
+  const bulkBox=(
+    <div style={{padding:"12px 20px 0"}}>
+      <button onClick={()=>setShowB(v=>!v)} style={{...S.outline,minHeight:38,marginRight:8}}>Bulk fix missing check-outs</button>
+      {showB&&<div style={{marginTop:10,background:C.card,border:"1px solid #e2e8f0",borderRadius:14,padding:14,maxWidth:560}}>
+        <p style={{color:"#475569",fontSize:13,marginBottom:10}}>Fills every open check-out in the date range. No penalty is charged. Anything older than "From" is ignored (stays as-is but stops blocking check-in).</p>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div><label style={S.label}>From</label><input style={S.input} type="date" value={bk.from} onChange={e=>setBk(p=>({...p,from:e.target.value}))}/></div>
+          <div><label style={S.label}>To</label><input style={S.input} type="date" value={bk.to} onChange={e=>setBk(p=>({...p,to:e.target.value}))}/></div>
+        </div>
+        <label style={S.label}>Check-out time to set</label>
+        <div style={{display:"flex",gap:8}}>
+          <select style={{...S.select,flex:1}} value={bk.use} onChange={e=>setBk(p=>({...p,use:e.target.value}))}><option value="shift_end">Each person's shift end time</option><option value="time">Fixed time</option></select>
+          {bk.use==="time"&&<input style={{...S.input,width:130}} type="time" value={bk.time} onChange={e=>setBk(p=>({...p,time:e.target.value}))}/>}
+        </div>
+        <label style={{display:"flex",gap:8,alignItems:"center",fontSize:13.5,color:"#0f172a",margin:"4px 0 10px"}}><input type="checkbox" checked={bk.ign} onChange={e=>setBk(p=>({...p,ign:e.target.checked}))}/> Ignore open check-outs before "From" (e.g. November)</label>
+        {bkInfo&&<p style={{fontSize:13.5,fontWeight:700,color:"#b45309",marginBottom:8}}>Will set {bkInfo.will_close} check-outs{bk.ign?` · ignore ${bkInfo.will_ignore} older`:""}</p>}
+        <div style={{display:"flex",gap:8}}>
+          <button style={S.outline} onClick={()=>bkCall(true)}>Preview</button>
+          <button style={{...S.btn,width:"auto",marginTop:0,padding:"0 18px"}} onClick={()=>{ if(window.confirm("Apply to all matching records?")) bkCall(false); }}>Apply</button>
+        </div>
+      </div>}
+    </div>);
   const histBox=(
     <div style={{padding:"12px 20px 0"}}>
       <button onClick={()=>setShowH(v=>!v)} style={{...S.outline,minHeight:38}}>{showH?"Hide":"Show"} correction history</button>
@@ -1151,8 +1182,9 @@ function CheckoutApprovals({user, notify, activeOrgId}) {
         </div>)}
       </div>}
     </div>);
-  if(!rows.length) return histBox;
+  if(!rows.length) return <>{bulkBox}{histBox}</>;
   return(<>
+{bulkBox}
     <div style={{padding:"20px 20px 0"}}>
       <h3 style={{color:"#0f172a",fontSize:17,fontWeight:700,marginBottom:10}}>Missed check-out approvals <span style={{background:"#be123c",color:"#fff",borderRadius:20,fontSize:12.5,padding:"1px 9px",marginLeft:6}}>{rows.length}</span></h3>
       {rows.map(r=>(

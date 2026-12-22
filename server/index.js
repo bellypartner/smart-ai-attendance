@@ -760,7 +760,7 @@ app.post('/api/attendance/checkin', auth(['employee','branch_admin']), async (re
     // BLOCK: a previous day's check-out is still pending
     const { rows: stale } = await db(
       `SELECT id, date::text AS date FROM attendance_records
-       WHERE employee_id=$1 AND date::text < $2 AND check_in_time IS NOT NULL AND check_out_time IS NULL
+       WHERE employee_id=$1 AND date::text < $2 AND check_in_time IS NOT NULL AND check_out_time IS NULL AND COALESCE(checkout_ignored,false)=false
        ORDER BY date LIMIT 1`, [req.user.id, date]);
     if (stale[0]) return res.json({ blocked: true, pendingRecord: stale[0],
       error: `You did not check out on ${stale[0].date}. Request check-out approval from your manager before checking in.` });
@@ -2254,7 +2254,7 @@ app.get('/api/attendance/pending-checkout', auth(['employee','branch_admin']), a
     const { rows } = await db(
       `SELECT ar.id, ar.date::text AS date, ar.check_in_time::text AS check_in_time, st.end_time::text AS shift_end
        FROM attendance_records ar LEFT JOIN shift_templates st ON st.id=ar.shift_id
-       WHERE ar.employee_id=$1 AND ar.date::text < $2 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL
+       WHERE ar.employee_id=$1 AND ar.date::text < $2 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL AND COALESCE(ar.checkout_ignored,false)=false
        ORDER BY ar.date LIMIT 1`, [req.user.id, date]);
     const { rows: fu } = await db('SELECT is_field FROM users WHERE id=$1', [req.user.id]);
     const isField = !!fu[0]?.is_field;
@@ -2340,6 +2340,44 @@ app.patch('/api/checkout-requests/:id', auth(MGR_ROLES), async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── bulk close open check-outs (no penalty) ──────────────────
+app.post('/api/attendance/bulk-close', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
+  try {
+    const oid = orgId(req) || req.user.org_id;
+    const { from, to, use, time, ignore_before, dry } = req.body || {};
+    if (!from || !to) return res.status(400).json({ error: 'From and to dates required' });
+    const { date: todayD } = nowIST();
+    const hi = to < todayD ? to : (() => { const d = new Date(todayD + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+    const scope = req.user.role === 'branch_admin' ? ' AND u.branch_id=$4' : '';
+    const sp = req.user.role === 'branch_admin' ? [oid, from, hi, req.user.branch_id] : [oid, from, hi];
+    const { rows } = await db(`SELECT ar.id, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm, st.end_time::text AS send
+        FROM attendance_records ar JOIN users u ON u.id=ar.employee_id LEFT JOIN shift_templates st ON st.id=ar.shift_id
+        WHERE ar.org_id=$1 AND ar.date::text >= $2 AND ar.date::text <= $3 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL${scope}`, sp);
+    let older = 0;
+    if (ignore_before) {
+      const op = req.user.role === 'branch_admin' ? [oid, from, req.user.branch_id] : [oid, from];
+      const { rows: o } = await db(`SELECT count(*)::int AS n FROM attendance_records ar JOIN users u ON u.id=ar.employee_id
+        WHERE ar.org_id=$1 AND ar.date::text < $2 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL${req.user.role === 'branch_admin' ? ' AND u.branch_id=$3' : ''}`, op);
+      older = o[0].n;
+    }
+    if (dry) return res.json({ will_close: rows.length, will_ignore: older });
+    for (const r of rows) {
+      const out = String(use === 'time' && time ? time : (r.send || '18:00')).slice(0, 5);
+      const diff = toMins(out) - toMins(String(r.cin).slice(0, 5));
+      const worked = Math.max(0, (diff < 0 ? diff + 1440 : diff) - Number(r.bm));
+      await db(`UPDATE attendance_records SET check_out_time=$2, worked_mins=$3, checkout_type='admin_bulk', is_auto_checkout=false,
+                admin_edited=true, edited_by=$4, edited_at=now(), notes=COALESCE(notes||' · ','')||'Check-out bulk set by '||$5 WHERE id=$1`,
+        [r.id, out, worked, req.user.id, req.user.name]);
+    }
+    if (ignore_before) {
+      await db(`UPDATE attendance_records ar SET checkout_ignored=true FROM users u WHERE u.id=ar.employee_id AND ar.org_id=$1 AND ar.date::text < $2
+        AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL${req.user.role === 'branch_admin' ? ' AND u.branch_id=$3' : ''}`,
+        req.user.role === 'branch_admin' ? [oid, from, req.user.branch_id] : [oid, from]);
+    }
+    res.json({ closed: rows.length, ignored: older });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── staff photo (selfie) ─────────────────────────────────────
 app.post('/api/employees/:id/photo', auth(), async (req, res) => {
   try {
@@ -2393,6 +2431,7 @@ async function ensureSchema() {
     await db(`CREATE TABLE IF NOT EXISTS staff_roles (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, name text NOT NULL, created_at timestamptz DEFAULT now())`);
     await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS missed_checkout_penalty numeric DEFAULT 50`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
+    await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS checkout_ignored boolean DEFAULT false`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS break_mins integer DEFAULT 0`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS reminder_sent boolean DEFAULT false`);
     await db(`CREATE TABLE IF NOT EXISTS attendance_breaks (id ${pk}, org_id ${uT}, record_id ${idT}, employee_id ${uT}, date date, start_time time, end_time time)`);
