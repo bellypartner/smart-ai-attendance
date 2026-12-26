@@ -1238,7 +1238,7 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
       {k:"adm_adjust",l:"Pay adjustments",ic:"banknote"},
       ...(isSA||isOA?[{k:"adm_advances",l:"Advances",ic:"credit-card"}]:[])]},
     {id:"setup",label:"Setup",ic:"settings",items:[
-      {k:"adm_settings",l:"Settings",ic:"settings"},{k:"adm_qr",l:"QR codes",ic:"qr-code"}]},
+      ...(isBA?[]:[{k:"adm_settings",l:"Settings",ic:"settings"}]),{k:"adm_qr",l:"QR codes",ic:"qr-code"}]},
   ];
   const cur = groups.find(g=>g.items.some(i=>i.k===page)) || groups[0];
   lastIn.current[cur.id] = page;
@@ -1748,6 +1748,7 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
     default_shift_id:emp?.default_shift_id||"",manager_id:emp?.manager_id||"",
     date_of_joining:emp?.date_of_joining?String(emp.date_of_joining).split('T')[0]:today(),employee_code:emp?.employee_code||"",
     job_category_id:emp?.job_category_id||"",is_field:!!emp?.is_field,gender:emp?.gender||"",
+    aadhaar_no:emp?.aadhaar_no||"",blood_group:emp?.blood_group||"",address:emp?.address||"",emergency_contact_name:emp?.emergency_contact_name||"",emergency_contact_no:emp?.emergency_contact_no||"",
   });
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   const [roleList,setRoleList]=useState([]);
@@ -1777,12 +1778,20 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
             <button type="button" onClick={addRole} title="Create new role" style={{minHeight:42,padding:"0 12px",borderRadius:10,border:"1px solid #cbd5e1",background:"#fff",fontWeight:700,cursor:"pointer",marginBottom:12}}>+ New</button>
           </div></div>{inp("salary","Monthly Salary (₹)","number")}
         {inp("employee_code","Employee Code")}{inp("date_of_joining","Date of Joining","date")}
+        {inp("aadhaar_no","Aadhaar Number (12 digits)")}
+        <div><label style={S.label}>Blood Group</label>
+          <select style={S.select} value={f.blood_group} onChange={e=>set("blood_group",e.target.value)}>
+            <option value="">Select</option>{["A+","A-","B+","B-","AB+","AB-","O+","O-"].map(b=><option key={b} value={b}>{b}</option>)}
+          </select></div>
+        {inp("emergency_contact_name","Emergency Contact Name")}{inp("emergency_contact_no","Emergency Contact No","tel")}
+        <div style={{gridColumn:"1 / -1"}}><label style={S.label}>Address</label>
+          <textarea style={{...S.input,minHeight:70,resize:"vertical",fontFamily:"inherit"}} value={f.address} onChange={e=>set("address",e.target.value)} placeholder="House, street, city, PIN"/></div>
         {!isEdit&&<div><label style={S.label}>Password</label><input style={S.input} type="password" placeholder="Default password" value={f.password} onChange={e=>set("password",e.target.value)}/></div>}
         <div><label style={S.label}>Branch</label>
-          <select style={S.select} value={f.branch_id} onChange={e=>set("branch_id",e.target.value)}>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+          <select style={S.select} value={user.role==="branch_admin"?user.branch_id:f.branch_id} disabled={user.role==="branch_admin"} onChange={e=>set("branch_id",e.target.value)}>{branches.filter(b=>user.role!=="branch_admin"||b.id===user.branch_id).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
         <div><label style={S.label}>Role</label>
           <select style={S.select} value={f.role} onChange={e=>set("role",e.target.value)}>
-            <option value="employee">Employee</option><option value="branch_admin">Branch Admin</option>
+            <option value="employee">Employee</option>{user.role!=="branch_admin"&&<option value="branch_admin">Branch Admin</option>}
             {(user.role==="super_admin"||user.role==="org_admin")&&<option value="org_admin">Org Admin</option>}
           </select></div>
         <div><label style={S.label}>Job Category</label>
@@ -1797,7 +1806,7 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
       </div>
       <label style={{display:"flex",alignItems:"center",gap:10,padding:"4px 0 14px",cursor:"pointer",color:"#334155",fontSize:14,fontWeight:600}}><input type="checkbox" checked={!!f.is_field} onChange={e=>set("is_field",e.target.checked)}/> Field staff (check in at store, check out from anywhere)</label>
       <div style={{display:"flex",gap:10,maxWidth:480}}>
-        <button style={{...S.btn,flex:1}} onClick={()=>onSave(f)}>{isEdit?"Save changes":"Add staff"}</button>
+        <button style={{...S.btn,flex:1}} onClick={()=>{ const ad=String(f.aadhaar_no||"").replace(/\s/g,""); if(ad&&!/^\d{12}$/.test(ad)){ notify("Aadhaar must be 12 digits","error"); return; } onSave(user.role==="branch_admin"?{...f,branch_id:user.branch_id,role:"employee"}:f); }}>{isEdit?"Save changes":"Add staff"}</button>
         <button onClick={onCancel} style={{...S.outline,flex:1}}>Cancel</button>
       </div>
       {isEdit&&<ResetPasswordBox empId={emp.id} empName={emp.name} notify={notify}/>}

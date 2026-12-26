@@ -95,6 +95,16 @@ const dkey = (d) => d instanceof Date ? `${d.getFullYear()}-${pad(d.getMonth()+1
 const distinctPresent = (att) => new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date))).size;
 // half-day leaves: each counts 0.5 once. If the person did not attend that day, the other half must not also count as a full absence.
 // casual/sick leave days (no attendance that day) are paid up to the category allowance; the rest deduct like absence. 'leave'/unauthorized/noshow never get credit.
+// Branch manager guard: may only act on EMPLOYEE-role staff of their own branch (never themselves / other managers - those go to Org Admin).
+const teamGuard = async (req, empId) => {
+  if (req.user.role !== 'branch_admin') return null;
+  const { rows } = await db('SELECT branch_id, role FROM users WHERE id=$1', [empId]);
+  const t = rows[0];
+  if (!t) return 'Employee not found';
+  if (String(t.branch_id) !== String(req.user.branch_id)) return 'You can only manage your own branch staff';
+  if (t.role !== 'employee' || String(empId) === String(req.user.id)) return 'Branch manager records are managed by the Org Admin';
+  return null;
+};
 const leaveCredit = (att, lvs, sundayOff, clAllowed, slAllowed) => {
   const pres = new Set(att.filter(a => a.check_in_time).map(a => dkey(a.date)));
   const cnt = (t) => new Set(lvs.filter(l => l.type === t).map(l => dkey(l.date)).filter(d => !pres.has(d) && !(sundayOff && new Date(d + 'T12:00:00Z').getUTCDay() === 0))).size;
@@ -323,6 +333,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
              u.designation, u.salary, u.default_shift_id, u.is_active,
              u.status, u.manager_id, u.date_of_joining, u.employee_code,
              u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender, u.photo, jc.sunday_off,
+             u.aadhaar_no, u.blood_group, u.address, u.emergency_contact_name, u.emergency_contact_no,
              b.name AS branch_name, jc.name AS job_category_name, st.name AS default_shift_name,
              m.name AS manager_name
       FROM users u
@@ -369,17 +380,22 @@ app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), a
   try {
     const oid = orgId(req);
     const { name, phone, password, branch_id, role, designation, salary,
-      default_shift_id, manager_id, date_of_joining, employee_code, is_field, gender } = req.body;
+      default_shift_id, manager_id, date_of_joining, employee_code, is_field, gender,
+      aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no } = req.body;
+    if (req.user.role === 'branch_admin') { req.body.branch_id = req.user.branch_id; req.body.role = 'employee'; }
+    if (aadhaar_no && !/^\d{12}$/.test(String(aadhaar_no).replace(/\s/g, ''))) return res.status(400).json({ error: 'Aadhaar must be 12 digits' });
     const hash = await bcrypt.hash(password || '1234', 10);
     const { rows } = await db(
       `INSERT INTO users
         (org_id, branch_id, name, phone, password_hash, role, designation,
-         salary, default_shift_id, manager_id, date_of_joining, employee_code, status, is_field, gender)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13,$14)
+         salary, default_shift_id, manager_id, date_of_joining, employee_code, status, is_field, gender,
+         aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13,$14,$15,$16,$17,$18,$19)
        RETURNING id, name, phone, role, designation, salary`,
-      [oid, branch_id, name, phone, hash, role || 'employee', designation,
+      [oid, req.body.branch_id, name, phone, hash, req.body.role || 'employee', designation,
         salary || 0, default_shift_id || null, manager_id || null,
-        date_of_joining || null, employee_code || null, !!is_field, ['male','female'].includes(gender)?gender:null]
+        date_of_joining || null, employee_code || null, !!is_field, ['male','female'].includes(gender)?gender:null,
+        aadhaar_no ? String(aadhaar_no).replace(/\s/g, '') : null, blood_group || null, address || null, emergency_contact_name || null, emergency_contact_no || null]
     );
     res.json(rows[0]);
   } catch (e) {
@@ -401,7 +417,12 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
   try {
     const { name, phone, branch_id, designation, salary, default_shift_id, is_active,
       status, relieving_date, relieving_reason, manager_id,
-      date_of_joining, employee_code, working_days_type, job_category_id, is_field, gender } = req.body;
+      date_of_joining, employee_code, working_days_type, job_category_id, is_field, gender,
+      aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no } = req.body;
+    if (aadhaar_no && !/^\d{12}$/.test(String(aadhaar_no).replace(/\s/g, ''))) return res.status(400).json({ error: 'Aadhaar must be 12 digits' });
+    const tg = await teamGuard(req, req.params.id);
+    if (tg) return res.status(403).json({ error: tg });
+    if (req.user.role === 'branch_admin' && branch_id && String(branch_id) !== String(req.user.branch_id)) return res.status(403).json({ error: 'Only Org Admin can move staff to another branch' });
     if (is_active === false && req.user.role === 'branch_admin') {
       return res.status(403).json({ error: 'Only Org Admin or Super Admin can remove staff' });
     }
@@ -413,6 +434,7 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
         default_shift_id=$6, is_active=$7, status=$8, relieving_date=$9,
         relieving_reason=$10, manager_id=$11, date_of_joining=$12,
         employee_code=$13, working_days_type=$14, job_category_id=$15, is_field=$17, gender=$18,
+        aadhaar_no=$19, blood_group=$20, address=$21, emergency_contact_name=$22, emergency_contact_no=$23,
         updated_at=now() WHERE id=$16`,
       [
         name ?? c.name,
@@ -431,7 +453,12 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
         working_days_type ?? c.working_days_type ?? 30,
         job_category_id !== undefined ? (job_category_id||null) : c.job_category_id,
         req.params.id, is_field ?? c.is_field ?? false,
-        gender !== undefined ? (['male','female'].includes(gender)?gender:null) : c.gender
+        gender !== undefined ? (['male','female'].includes(gender)?gender:null) : c.gender,
+        aadhaar_no !== undefined ? (aadhaar_no ? String(aadhaar_no).replace(/\s/g, '') : null) : c.aadhaar_no,
+        blood_group !== undefined ? (blood_group||null) : c.blood_group,
+        address !== undefined ? (address||null) : c.address,
+        emergency_contact_name !== undefined ? (emergency_contact_name||null) : c.emergency_contact_name,
+        emergency_contact_no !== undefined ? (emergency_contact_no||null) : c.emergency_contact_no
       ]
     );
     res.json({ ok: true });
@@ -558,6 +585,7 @@ app.get('/api/schedules', auth(), async (req, res) => {
 app.post('/api/schedules/bulk', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
   const oid = orgId(req);
   const { employee_id, shift_id, from, to, skip_sundays, rotation } = req.body;
+  { const tg = await teamGuard(req, employee_id); if (tg) return res.status(403).json({ error: tg }); }
   const client = await pool.connect();
   let count = 0;
   try {
@@ -588,12 +616,7 @@ app.post('/api/schedules/override', auth(['super_admin', 'org_admin', 'branch_ad
   try {
     const oid = orgId(req);
     const { employee_id, shift_id, date, note } = req.body;
-    if (req.user.role === 'branch_admin') {
-      const { rows: empCheck } = await db('SELECT branch_id FROM users WHERE id=$1', [employee_id]);
-      if (empCheck[0]?.branch_id !== req.user.branch_id) {
-        return res.status(403).json({ error: 'You can only override shifts for your own branch staff' });
-      }
-    }
+    { const tg = await teamGuard(req, employee_id); if (tg) return res.status(403).json({ error: tg }); }
     await db(`
       INSERT INTO shift_schedules (org_id,employee_id,shift_id,date,is_override,override_note,overridden_by,source)
       VALUES ($1,$2,$3,$4,true,$5,$6,'override')
@@ -924,6 +947,8 @@ app.post('/api/attendance/admin-mark', auth(['super_admin', 'org_admin', 'branch
   try {
     const oid = orgId(req);
     const { employee_id, date, check_in_time, check_out_time, notes, clear } = req.body;
+    const tg = await teamGuard(req, employee_id);
+    if (tg) return res.status(403).json({ error: tg });
 
     // Clear attendance
     if (clear === true) {
@@ -1039,6 +1064,7 @@ app.get('/api/leaves', auth(), async (req, res) => {
     `;
     const params = [oid];
     if (req.user.role === 'employee') { params.push(req.user.id); sql += ` AND l.employee_id=$${params.length}`; }
+    else if (req.user.role === 'branch_admin') { params.push(req.user.branch_id); sql += ` AND u.branch_id=$${params.length}`; if (employee_id) { params.push(employee_id); sql += ` AND l.employee_id=$${params.length}`; } }
     else if (employee_id) { params.push(employee_id); sql += ` AND l.employee_id=$${params.length}`; }
     if (from) { params.push(from); sql += ` AND l.date::text>=$${params.length}`; }
     if (to) { params.push(to); sql += ` AND l.date::text<=$${params.length}`; }
@@ -1052,6 +1078,8 @@ app.post('/api/leaves', auth(['super_admin', 'org_admin', 'branch_admin']), asyn
   try {
     const oid = orgId(req);
     const { employee_id, date, type, reason } = req.body;
+    const tg = await teamGuard(req, employee_id);
+    if (tg) return res.status(403).json({ error: tg });
     const { rows } = await db(
       'INSERT INTO leaves (org_id,employee_id,date,type,reason,recorded_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
       [oid, employee_id, date, type, reason, req.user.id]);
@@ -1073,6 +1101,7 @@ app.patch('/api/leaves/:id', auth(['super_admin', 'org_admin', 'branch_admin']),
     const { type, reason, date } = req.body;
     // Get old data for audit
     const { rows: old } = await db('SELECT * FROM leaves WHERE id=$1', [req.params.id]);
+    if (old[0]) { const tg = await teamGuard(req, old[0].employee_id); if (tg) return res.status(403).json({ error: tg }); }
     await db('UPDATE leaves SET type=$1, reason=$2, date=$3 WHERE id=$4',
       [type, reason, date, req.params.id]);
 
@@ -1095,6 +1124,7 @@ app.delete('/api/leaves/:id', auth(['super_admin', 'org_admin', 'branch_admin'])
   try {
     // Get old data for audit before deleting
     const { rows: old } = await db('SELECT * FROM leaves WHERE id=$1', [req.params.id]);
+    if (old[0]) { const tg = await teamGuard(req, old[0].employee_id); if (tg) return res.status(403).json({ error: tg }); }
     if (old[0]) {
       await db(`
         INSERT INTO leave_audit_log (leave_id, org_id, employee_id, action, old_data, changed_by, changed_by_name)
@@ -2304,7 +2334,7 @@ app.get('/api/checkout-requests', auth(MGR_ROLES), async (req, res) => {
       FROM checkout_requests cr JOIN users u ON u.id=cr.employee_id
       JOIN attendance_records ar ON ar.id=cr.record_id LEFT JOIN shift_templates st ON st.id=ar.shift_id
       WHERE cr.org_id=$1 AND ${decided ? "cr.status IN ('approved','rejected')" : 'cr.status=$2'}`;
-    if (req.user.role === 'branch_admin') { params.push(req.user.branch_id, req.user.id); sql += ` AND (u.branch_id=$${params.length-1} OR u.manager_id::text=$${params.length}::text)`; }
+    if (req.user.role === 'branch_admin') { params.push(req.user.branch_id, req.user.id); sql += ` AND (u.branch_id=$${params.length-1} OR u.manager_id::text=$${params.length}::text) AND u.role='employee'`; }
     const { rows } = await db(sql + ' ORDER BY cr.created_at DESC LIMIT 200', params);
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2314,12 +2344,12 @@ app.patch('/api/checkout-requests/:id', auth(MGR_ROLES), async (req, res) => {
   try {
     const { action, time, waive_penalty } = req.body || {};
     const { rows } = await db(
-      `SELECT cr.*, u.branch_id, u.manager_id AS mgr, ar.date::text AS rdate, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm
+      `SELECT cr.*, u.branch_id, u.manager_id AS mgr, u.role AS emp_role, ar.date::text AS rdate, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm
        FROM checkout_requests cr JOIN users u ON u.id=cr.employee_id JOIN attendance_records ar ON ar.id=cr.record_id
        WHERE cr.id=$1 AND cr.status='pending'`, [req.params.id]);
     const cr = rows[0];
     if (!cr) return res.status(404).json({ error: 'Request not found or already handled' });
-    if (req.user.role === 'branch_admin' && ((cr.branch_id !== req.user.branch_id && String(cr.mgr) !== String(req.user.id)) || cr.employee_id === req.user.id))
+    if (req.user.role === 'branch_admin' && (cr.emp_role !== 'employee' || (cr.branch_id !== req.user.branch_id && String(cr.mgr) !== String(req.user.id)) || cr.employee_id === req.user.id))
       return res.status(403).json({ error: 'Not allowed' });
     if (action === 'reject') {
       await db(`UPDATE checkout_requests SET status='rejected', decided_by=$2, decided_at=now() WHERE id=$1`, [cr.id, req.user.id]);
@@ -2354,7 +2384,7 @@ app.post('/api/attendance/bulk-close', auth(['super_admin', 'org_admin', 'branch
     if (!from || !to) return res.status(400).json({ error: 'From and to dates required' });
     const { date: todayD } = nowIST();
     const hi = to < todayD ? to : (() => { const d = new Date(todayD + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
-    const scope = req.user.role === 'branch_admin' ? ' AND u.branch_id=$4' : '';
+    const scope = req.user.role === 'branch_admin' ? " AND u.branch_id=$4 AND u.role='employee'" : '';
     const sp = req.user.role === 'branch_admin' ? [oid, from, hi, req.user.branch_id] : [oid, from, hi];
     const { rows } = await db(`SELECT ar.id, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm, st.end_time::text AS send
         FROM attendance_records ar JOIN users u ON u.id=ar.employee_id LEFT JOIN shift_templates st ON st.id=ar.shift_id
@@ -2445,6 +2475,11 @@ async function ensureSchema() {
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_field boolean DEFAULT false`);
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS gender text`);
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS photo text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS aadhaar_no text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS blood_group text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS address text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_name text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_no text`);
     await db(`CREATE TABLE IF NOT EXISTS staff_roles (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, name text NOT NULL, created_at timestamptz DEFAULT now())`);
     await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS missed_checkout_penalty numeric DEFAULT 50`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
