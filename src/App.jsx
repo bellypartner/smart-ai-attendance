@@ -500,6 +500,7 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
     setShowScanner(false);
     const scBr = branches.find(b=>b.id===qd.branchId);
     if(!scBr) { notify("Branch not found", "error"); return; }
+    if(todayAtt?.status==="in" && (pending?.is_field ?? user.is_field)) { fieldCheckout(); return; }
     if(pending?.record) { notify("Resolve your pending check-out first", "error"); return; }
     if(todayAtt?.status==="done") { notify("Both shifts complete for today", "error"); return; }
     notify("📍 Checking your location…", "info");
@@ -609,7 +610,7 @@ function EmpHome({user, branch, todayAtt, pending, loading, onScan, onFieldCheck
   const rows = todayAtt?.rows || [];
   const open = todayAtt?.open || null;
   const status = todayAtt?.status || "out";
-  const isField = !!pending?.is_field;
+  const isField = !!(pending?.is_field ?? user.is_field);
   const blocked = !!pending?.record;
   const [stats, setStats] = useState(null);
   const [, setTick] = useState(0);
@@ -1403,7 +1404,7 @@ function AdminHome({user, notify, activeOrgId, setPage}) {
       ]);
       const rows=(att||[]).filter(r=>r.check_in_time);
       const uniq = f => new Set(rows.filter(f).map(r=>r.employee_id)).size;
-      const staff=(emps||[]).filter(e=>e.role==="employee"&&e.status==="active");
+      const staff=(emps||[]).filter(e=>e.role!=="super_admin"&&(e.status||"active")==="active");
       const checkedIn=uniq(()=>true);
       setStats({checkedIn, total:staff.length, late:uniq(r=>r.is_late), still:uniq(r=>!r.check_out_time), pendingApprovals:(appr||[]).length});
       setEmployees(staff);
@@ -1827,7 +1828,7 @@ function AdminShifts({user, notify, activeOrgId}) {
   const canEdit=["super_admin","org_admin","branch_admin"].includes(user.role);
 
   const load=async()=>{
-    try{const[s,e]=await Promise.all([GET("/api/shifts",{org_id:activeOrgId}),GET("/api/employees",{org_id:activeOrgId})]);setShifts(s||[]);setEmployees((e||[]).filter(x=>x.role==="employee"&&x.status==="active"));}
+    try{const[s,e]=await Promise.all([GET("/api/shifts",{org_id:activeOrgId}),GET("/api/employees",{org_id:activeOrgId})]);setShifts(s||[]);setEmployees((e||[]).filter(x=>x.role!=="super_admin"&&(x.status||"active")==="active"));}
     catch(e){notify(e.message,"error");}finally{setLoading(false);}
   };
   useEffect(()=>{if(activeOrgId)load();},[activeOrgId]);
@@ -1926,7 +1927,7 @@ function AdminOverride({user, notify, activeOrgId}) {
 
   const load=async()=>{
     try{const[e,s,r]=await Promise.all([GET("/api/employees",{org_id:activeOrgId}),GET("/api/shifts",{org_id:activeOrgId}),GET("/api/shift-requests",{org_id:activeOrgId})]);
-    let emps=(e||[]).filter(x=>x.role==="employee"&&x.status==="active");
+    let emps=(e||[]).filter(x=>x.role!=="super_admin"&&(x.status||"active")==="active");
     if(user.role==="branch_admin")emps=emps.filter(x=>x.branch_id===user.branch_id);
     setEmployees(emps);setShifts(s||[]);setRequests((r||[]).filter(x=>x.status==="pending"));}
     catch(e){notify(e.message,"error");}finally{setLoading(false);}
@@ -2661,7 +2662,7 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
     return days;
   };
 
-  let filteredEmps = employees.filter(e => e.role === "employee");
+  let filteredEmps = employees.filter(e => e.role !== "super_admin");
   if (user.role === "branch_admin") filteredEmps = filteredEmps.filter(e => e.branch_id === user.branch_id);
   if (selBranch !== "all") filteredEmps = filteredEmps.filter(e => e.branch_id === selBranch);
 
@@ -2957,7 +2958,7 @@ function AdminLeaveHistory({ user, notify, activeOrgId }) {
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
             <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "10px 12px", fontSize: 12, outline: "none", flex: 1 }} value={selEmp} onChange={e => setSelEmp(e.target.value)}>
               <option value="all">All employees</option>
-              {employees.filter(e => e.role === "employee").map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              {employees.filter(e => e.role !== "super_admin").map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
             <select style={{ background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, color: "#0f172a", padding: "10px 12px", fontSize: 12, outline: "none", flex: 1 }} value={selType} onChange={e => setSelType(e.target.value)}>
               <option value="all">All types</option>
@@ -3092,7 +3093,7 @@ function AdminDailyBoard({ notify, activeOrgId }) {
         GET("/api/leaves", { from: date, to: date, org_id: activeOrgId }),
         GET("/api/branches", { org_id: activeOrgId }),
       ]);
-      setEmployees((e || []).filter(x => x.role === "employee" && x.status === "active"));
+      setEmployees((e || []).filter(x => x.role !== "super_admin" && (x.status||"active") === "active"));
       setRecords(r || []);
       setLeaves(lv || []);
       setBranches(b || []);
@@ -3372,7 +3373,7 @@ function AdminAdvances({ user, notify, activeOrgId }) {
         GET("/api/employees", { org_id: activeOrgId }),
       ]);
       setAdvances(adv || []);
-      setEmployees((emps || []).filter(e => e.role === "employee"));
+      setEmployees((emps || []).filter(e => e.role !== "super_admin"));
     } catch (e) { notify(e.message, "error"); }
     finally { setLoading(false); }
   };
@@ -3619,7 +3620,7 @@ function AttendanceCalendar({ user, notify, isAdmin, activeOrgId }) {
   useEffect(() => {
     if (isAdmin) {
       GET("/api/employees", { org_id: activeOrgId || user.org_id })
-        .then(e => setEmployees((e || []).filter(x => x.role === "employee")))
+        .then(e => setEmployees((e || []).filter(x => x.role !== "super_admin")))
         .catch(() => {});
     }
   }, [activeOrgId]);
