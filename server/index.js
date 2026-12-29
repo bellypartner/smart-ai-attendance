@@ -332,7 +332,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       SELECT u.id, u.org_id, u.branch_id, u.name, u.phone, u.role,
              u.designation, u.salary, u.default_shift_id, u.is_active,
              u.status, u.manager_id, u.date_of_joining, u.employee_code,
-             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender, u.photo, jc.sunday_off,
+             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender, u.photo, jc.sunday_off, u.job_category_id, u.working_days_type,
              u.aadhaar_no, u.blood_group, u.address, u.emergency_contact_name, u.emergency_contact_no,
              b.name AS branch_name, jc.name AS job_category_name, st.name AS default_shift_name,
              m.name AS manager_name
@@ -381,7 +381,7 @@ app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), a
     const oid = orgId(req);
     const { name, phone, password, branch_id, role, designation, salary,
       default_shift_id, manager_id, date_of_joining, employee_code, is_field, gender,
-      aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no } = req.body;
+      aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no, job_category_id } = req.body;
     if (req.user.role === 'branch_admin') { req.body.branch_id = req.user.branch_id; req.body.role = 'employee'; }
     if (aadhaar_no && !/^\d{12}$/.test(String(aadhaar_no).replace(/\s/g, ''))) return res.status(400).json({ error: 'Aadhaar must be 12 digits' });
     const hash = await bcrypt.hash(password || '1234', 10);
@@ -389,13 +389,13 @@ app.post('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), a
       `INSERT INTO users
         (org_id, branch_id, name, phone, password_hash, role, designation,
          salary, default_shift_id, manager_id, date_of_joining, employee_code, status, is_field, gender,
-         aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13,$14,$15,$16,$17,$18,$19)
+         aadhaar_no, blood_group, address, emergency_contact_name, emergency_contact_no, job_category_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13,$14,$15,$16,$17,$18,$19,$20)
        RETURNING id, name, phone, role, designation, salary`,
       [oid, req.body.branch_id, name, phone, hash, req.body.role || 'employee', designation,
         salary || 0, default_shift_id || null, manager_id || null,
         date_of_joining || null, employee_code || null, !!is_field, ['male','female'].includes(gender)?gender:null,
-        aadhaar_no ? String(aadhaar_no).replace(/\s/g, '') : null, blood_group || null, address || null, emergency_contact_name || null, emergency_contact_no || null]
+        aadhaar_no ? String(aadhaar_no).replace(/\s/g, '') : null, blood_group || null, address || null, emergency_contact_name || null, emergency_contact_no || null, job_category_id || null]
     );
     res.json(rows[0]);
   } catch (e) {
