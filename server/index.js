@@ -208,7 +208,7 @@ app.post('/api/auth/login', async (req, res) => {
         default_shift_id: u.default_shift_id,
         status: u.status, manager_id: u.manager_id,
         date_of_joining: u.date_of_joining,
-        sunday_off: u.sunday_off, gender: u.gender, photo: u.photo, is_field: u.is_field,
+        sunday_off: u.sunday_off, gender: u.gender, photo: u.photo, is_field: u.is_field, kiosk_ok: u.kiosk_ok,
       },
     });
   } catch (e) {
@@ -277,7 +277,7 @@ app.patch('/api/orgs/:id/settings', auth(['super_admin', 'org_admin', 'branch_ad
       'excess_late_penalty', 'unauth_leave_penalty', 'no_show_penalty', 'casual_leave_per_month',
       'auto_checkout_time', 'min_working_hours', 'working_days_per_month', 'geo_fence_radius_meters',
       'monthly_grace_days', 'excess_late_deduction', 'chronic_late_threshold', 'chronic_late_deduction',
-      'advance_notice_days', 'max_advance_amount', 'missed_checkout_penalty'];
+      'advance_notice_days', 'max_advance_amount', 'missed_checkout_penalty', 'auto_checkout_lead_mins'];
     const updates = allowed.filter(f => req.body[f] !== undefined);
     if (!updates.length) return res.status(400).json({ error: 'Nothing to update' });
     const set = updates.map((f, i) => `${f} = $${i + 2}`).join(', ');
@@ -332,7 +332,7 @@ app.get('/api/employees', auth(['super_admin', 'org_admin', 'branch_admin']), as
       SELECT u.id, u.org_id, u.branch_id, u.name, u.phone, u.role,
              u.designation, u.salary, u.default_shift_id, u.is_active,
              u.status, u.manager_id, u.date_of_joining, u.employee_code,
-             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender, u.photo, jc.sunday_off, u.job_category_id, u.working_days_type,
+             u.relieving_date, u.relieving_reason, u.created_at, u.is_field, u.gender, u.photo, jc.sunday_off, u.job_category_id, u.working_days_type, u.proxy_ok, u.kiosk_ok,
              u.aadhaar_no, u.blood_group, u.address, u.emergency_contact_name, u.emergency_contact_no,
              b.name AS branch_name, jc.name AS job_category_name, st.name AS default_shift_name,
              m.name AS manager_name
@@ -422,6 +422,8 @@ app.patch('/api/employees/:id', auth(['super_admin', 'org_admin', 'branch_admin'
     if (aadhaar_no && !/^\d{12}$/.test(String(aadhaar_no).replace(/\s/g, ''))) return res.status(400).json({ error: 'Aadhaar must be 12 digits' });
     const tg = await teamGuard(req, req.params.id);
     if (tg) return res.status(403).json({ error: tg });
+    if (req.body.proxy_ok !== undefined) await db('UPDATE users SET proxy_ok=$2 WHERE id=$1', [req.params.id, !!req.body.proxy_ok]);
+    if (req.body.kiosk_ok !== undefined) await db('UPDATE users SET kiosk_ok=$2 WHERE id=$1', [req.params.id, !!req.body.kiosk_ok]);
     if (req.user.role === 'branch_admin' && branch_id && String(branch_id) !== String(req.user.branch_id)) return res.status(403).json({ error: 'Only Org Admin can move staff to another branch' });
     if (is_active === false && req.user.role === 'branch_admin') {
       return res.status(403).json({ error: 'Only Org Admin or Super Admin can remove staff' });
@@ -732,8 +734,75 @@ app.get('/api/attendance', auth(), async (req, res) => {
 });
 
 // Check-in
+// Staff without a phone: a colleague of the same branch marks attendance for them (person must be flagged proxy_ok; the marker still has to be at the store).
+// Store computer (terminal): registered by an admin; approved staff (kiosk_ok) log in on it and mark with a selfie. Selfies are deleted after 7 days.
+async function terminalOk(req, res, kind) {
+  const tok = req.body && req.body.terminal_token;
+  if (!tok) return true;
+  const { rows } = await db('SELECT branch_id FROM store_terminals WHERE token=$1', [tok]);
+  const { rows: u } = await db('SELECT kiosk_ok, branch_id FROM users WHERE id=$1', [req.user.id]);
+  if (!rows[0] || !u[0]?.kiosk_ok || String(rows[0].branch_id) !== String(u[0].branch_id)) { res.status(403).json({ error: 'This staff member is not approved to mark on the store computer' }); return false; }
+  if (kind) {
+    const { rows: p } = await db(`SELECT id FROM attendance_photos WHERE employee_id=$1 AND kind=$2 AND created_at > now() - interval '10 minutes' LIMIT 1`, [req.user.id, kind]);
+    if (!p[0]) { res.status(400).json({ error: 'Take a selfie first' }); return false; }
+  }
+  req.body.geo_verified = true;
+  return true;
+}
+app.post('/api/terminals', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
+  try {
+    const { branch_id, name } = req.body || {};
+    const { rows: b } = await db('SELECT id, org_id, name FROM branches WHERE id=$1', [branch_id]);
+    if (!b[0]) return res.status(404).json({ error: 'Branch not found' });
+    if (req.user.role === 'branch_admin' && String(b[0].id) !== String(req.user.branch_id)) return res.status(403).json({ error: 'Only for your own branch' });
+    const token = require('crypto').randomBytes(24).toString('hex');
+    await db('INSERT INTO store_terminals (org_id, branch_id, token, name) VALUES ($1,$2,$3,$4)', [b[0].org_id, b[0].id, token, name || (b[0].name + ' store computer')]);
+    res.json({ token, branch_id: b[0].id, branch_name: b[0].name });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/attendance/terminal-photo', auth(['employee', 'branch_admin']), async (req, res) => {
+  try {
+    const { photo, kind } = req.body || {};
+    if (!req.body?.terminal_token) return res.status(400).json({ error: 'Store computer not registered' });
+    if (!(await terminalOk(req, res, null))) return;
+    if (!['in', 'out'].includes(kind) || typeof photo !== 'string' || !photo.startsWith('data:image/') || photo.length > 200000) return res.status(400).json({ error: 'Invalid photo' });
+    await db('INSERT INTO attendance_photos (org_id, employee_id, branch_id, date, kind, photo) VALUES ($1,$2,$3,$4,$5,$6)', [req.user.org_id, req.user.id, req.user.branch_id, nowIST().date, kind, photo]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/attendance/photos', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
+  try {
+    const { employee_id, date } = req.query;
+    if (req.user.role === 'branch_admin') { const tg = await teamGuard(req, employee_id); if (tg) return res.status(403).json({ error: tg }); }
+    const { rows } = await db('SELECT id, kind, photo, created_at FROM attendance_photos WHERE employee_id=$1 AND date::text=$2 ORDER BY created_at', [employee_id, date]);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+async function applyProxy(req, res) {
+  const t = req.body && req.body.for_employee_id;
+  if (!t || String(t) === String(req.user.id)) return true;
+  const { rows } = await db('SELECT id, org_id, branch_id, role, name, phone FROM users WHERE id=$1 AND is_active=true AND proxy_ok=true', [t]);
+  if (!rows[0] || String(rows[0].branch_id) !== String(req.user.branch_id)) { res.status(403).json({ error: 'You cannot mark attendance for this person' }); return false; }
+  const by = req.user;
+  req.user = { ...by, ...rows[0] };
+  req.body.device_fp = null;
+  createNotification(rows[0].id, rows[0].org_id, 'Attendance marked for you', `${by.name} marked your attendance.`, 'proxy_mark', null).catch(() => {});
+  return true;
+}
+app.get('/api/attendance/proxy-list', auth(['employee', 'branch_admin']), async (req, res) => {
+  try {
+    const { date } = nowIST();
+    const { rows } = await db(`
+      SELECT u.id, u.name, u.designation, u.photo, u.gender,
+        EXISTS (SELECT 1 FROM attendance_records ar WHERE ar.employee_id=u.id AND ar.date::text=$2 AND ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL) AS open
+      FROM users u WHERE u.branch_id=$1 AND u.proxy_ok=true AND u.is_active=true AND u.id<>$3 ORDER BY u.name`, [req.user.branch_id, date, req.user.id]);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.post('/api/attendance/checkin', auth(['employee','branch_admin']), async (req, res) => {
   try {
+    if (!(await applyProxy(req, res))) return;
+    if (!(await terminalOk(req, res, 'in'))) return;
     const { branch_id, geo_lat, geo_lng, geo_verified, device_fp } = req.body;
 
     // ── DEVICE BINDING CHECK ─────────────────────────────────
@@ -890,6 +959,8 @@ app.post('/api/attendance/checkin', auth(['employee','branch_admin']), async (re
 // Check-out
 app.post('/api/attendance/checkout', auth(['employee','branch_admin']), async (req, res) => {
   try {
+    if (!(await applyProxy(req, res))) return;
+    if (!(await terminalOk(req, res, 'out'))) return;
     const { date, time } = nowIST();
     const { geo_lat, geo_lng, geo_verified, branch_id: scanBranch } = req.body || {};
     const { rows: me } = await db('SELECT is_field FROM users WHERE id=$1', [req.user.id]);
@@ -1005,6 +1076,13 @@ app.post('/api/attendance/admin-mark', auth(['super_admin', 'org_admin', 'branch
                     notes=$11,checkout_type='manual',updated_at=now()
     `, [oid, employee_id, sch[0]?.shift_id || null, date, check_in_time, check_out_time || null,
       workedMins, keepIsLate, keepLateMins, req.user.id, notes]);
+    // an edit that supplies a check-out must leave nothing open on that day (extra slots / duplicate rows would keep blocking check-in)
+    if (check_out_time) {
+      await db(`UPDATE attendance_records SET check_out_time=$3, worked_mins=GREATEST(0, EXTRACT(EPOCH FROM ($3::time - check_in_time))/60)::int, admin_edited=true, edited_by=$4, edited_at=now()
+                WHERE employee_id=$1 AND date::text=$2 AND check_in_time IS NOT NULL AND check_out_time IS NULL`,
+        [employee_id, date, check_out_time, req.user.id]).catch(() => {});
+      await db(`UPDATE checkout_requests SET status='superseded' WHERE status='pending' AND employee_id=$1 AND record_id IN (SELECT id FROM attendance_records WHERE employee_id=$1 AND date::text=$2)`, [employee_id, date]).catch(() => {});
+    }
 
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2482,6 +2560,11 @@ async function ensureSchema() {
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_no text`);
     await db(`CREATE TABLE IF NOT EXISTS staff_roles (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, name text NOT NULL, created_at timestamptz DEFAULT now())`);
     await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS missed_checkout_penalty numeric DEFAULT 50`);
+    await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS auto_checkout_lead_mins integer DEFAULT 30`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS proxy_ok boolean DEFAULT false`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS kiosk_ok boolean DEFAULT false`);
+    await db(`CREATE TABLE IF NOT EXISTS store_terminals (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, branch_id ${uT === 'uuid' ? 'uuid' : uT}, token text UNIQUE NOT NULL, name text, created_at timestamptz DEFAULT now())`);
+    await db(`CREATE TABLE IF NOT EXISTS attendance_photos (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, employee_id ${uT === 'uuid' ? 'uuid' : uT}, branch_id ${uT === 'uuid' ? 'uuid' : uT}, date date, kind text, photo text, created_at timestamptz DEFAULT now())`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS checkout_ignored boolean DEFAULT false`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS break_mins integer DEFAULT 0`);
@@ -2514,7 +2597,50 @@ async function runReminders() {
 
 // ── START ──────────────────────────────────────────────────────
 const PORT = process.env.PORT || 8080;
-ensureSchema().then(() => { setInterval(runReminders, 5 * 60 * 1000); });
+// ── auto-close forgotten check-outs (no manager work): closes at shift end, applies the missed-checkout penalty, tells the employee ──
+async function runAutoClose() {
+  try {
+    await db(`DELETE FROM attendance_photos WHERE created_at < now() - interval '7 days'`).catch(() => {});
+    const { date: today, time: nowT } = nowIST();
+    const nowM = toMins(String(nowT).slice(0, 5));
+    const { rows } = await db(`
+      SELECT ar.id, ar.org_id, ar.employee_id, ar.date::text AS date, ar.check_in_time::text AS cin, COALESCE(ar.break_mins,0) AS bm,
+             COALESCE(st.end_time::text, os.auto_checkout_time::text) AS send, COALESCE(os.auto_checkout_lead_mins, 30) AS lead
+      FROM attendance_records ar
+      LEFT JOIN shift_templates st ON st.id = ar.shift_id
+      LEFT JOIN org_settings os ON os.org_id = ar.org_id
+      WHERE ar.check_in_time IS NOT NULL AND ar.check_out_time IS NULL AND ar.date::text <= $1
+        AND COALESCE(ar.checkout_ignored,false) = false`, [today]);
+    const yd = new Date(today + 'T12:00:00Z'); yd.setUTCDate(yd.getUTCDate() - 1);
+    const yesterday = yd.toISOString().slice(0, 10);
+    for (const r of rows) {
+      const recent = r.date >= yesterday; // older backlog is closed quietly: no penalty, no notification
+      const cin = String(r.cin).slice(0, 5);
+      let out = String(r.send || '').slice(0, 5);
+      if (!/^\d{2}:\d{2}$/.test(out)) out = '18:00';
+      if (r.date === today) {
+        // same-day: only after shift end + lead time (default 60 min, Settings), day shifts only
+        if (toMins(out) <= toMins(cin) || nowM < toMins(out) + Number(r.lead)) continue;
+      } else if (toMins(out) <= toMins(cin)) out = cin; // overnight/odd data: zero hours rather than guessing
+      const worked = Math.max(0, toMins(out) - toMins(cin) - Number(r.bm));
+      const u = await db(`UPDATE attendance_records SET check_out_time=$2, worked_mins=$3, is_auto_checkout=true, checkout_type='auto', missed_checkout=true,
+                          notes=COALESCE(notes||' · ','')||'Auto check-out (forgot to check out)' WHERE id=$1 AND check_out_time IS NULL`, [r.id, out, worked]);
+      if (!u.rowCount) continue;
+      await db(`UPDATE checkout_requests SET status='superseded' WHERE record_id=$1 AND status='pending'`, [r.id]).catch(() => {});
+      const { rows: st } = await db('SELECT missed_checkout_penalty FROM org_settings WHERE org_id=$1', [r.org_id]);
+      const penalty = Number(st[0]?.missed_checkout_penalty ?? 50);
+      if (!recent) continue;
+      if (penalty > 0) {
+        const { rows: adm } = await db(`SELECT id FROM users WHERE org_id=$1 AND role IN ('org_admin','super_admin') AND is_active=true ORDER BY role DESC LIMIT 1`, [r.org_id]);
+        await db(`INSERT INTO salary_adjustments (org_id,employee_id,amount,type,reason,year,month,created_by) VALUES ($1,$2,$3,'penalty',$4,$5,$6,$7)`,
+          [r.org_id, r.employee_id, penalty, `Missed check-out on ${r.date} (auto-closed at ${out})`, parseInt(r.date.slice(0, 4)), parseInt(r.date.slice(5, 7)), adm[0]?.id || null]).catch(() => {});
+      }
+      await createNotification(r.employee_id, r.org_id, 'Check-out auto-recorded',
+        `You forgot to check out on ${r.date}. It was closed at ${out}${penalty > 0 ? ` and a ₹${penalty} penalty applied` : ''}. Ask your manager if the time is wrong.`, 'auto_checkout', r.id).catch(() => {});
+    }
+  } catch (e) { console.error('autoClose', e.message); }
+}
+ensureSchema().then(() => { setInterval(runReminders, 5 * 60 * 1000); setInterval(runAutoClose, 5 * 60 * 1000); setTimeout(runAutoClose, 20000); });
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`SmartAi Attendance running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV}`);

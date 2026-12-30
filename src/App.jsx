@@ -452,6 +452,13 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   const [todayAtt, setTodayAtt] = useState(null);
   const [pending, setPending] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
+  const [proxy, setProxy] = useState(null);
+  const [selfieOpen, setSelfieOpen] = useState(false);
+  const term = getTerm();
+  const termOK = !!(user.kiosk_ok && term && String(term.branch_id)===String(user.branch_id));
+  const [proxyList, setProxyList] = useState([]);
+  const loadProxy = () => GET("/api/attendance/proxy-list").then(r=>setProxyList(Array.isArray(r)?r:[])).catch(()=>{});
+  useEffect(()=>{ loadProxy(); },[todayAtt?.open?.id]);
   const [loading, setLoading] = useState(true);
   const remindedRef = useRef({});
 
@@ -500,9 +507,9 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
     setShowScanner(false);
     const scBr = branches.find(b=>b.id===qd.branchId);
     if(!scBr) { notify("Branch not found", "error"); return; }
-    if(todayAtt?.status==="in" && (pending?.is_field || user.is_field || /deliver/i.test(user.designation||""))) { fieldCheckout(); return; }
-    if(pending?.record) { notify("Resolve your pending check-out first", "error"); return; }
-    if(todayAtt?.status==="done") { notify("Both shifts complete for today", "error"); return; }
+    if(proxy) { /* marking for a colleague: their own flags do not apply */ } else if(todayAtt?.status==="in" && (pending?.is_field || user.is_field || /deliver/i.test(user.designation||""))) { fieldCheckout(); return; }
+    if(!proxy && pending?.record) { notify("Resolve your pending check-out first", "error"); return; }
+    if(!proxy && todayAtt?.status==="done") { notify("Both shifts complete for today", "error"); return; }
     notify("📍 Checking your location…", "info");
     if(navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -525,20 +532,23 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
 
   const processAtt = async (branchId, coords) => {
     try {
-      if(!todayAtt?.open) {
+      const isOpen = proxy ? proxy.open : !!todayAtt?.open;
+      const px = proxy ? {for_employee_id:proxy.id} : {};
+      if(!isOpen) {
         askNotifyPermission();
-        const fp = await getDeviceFingerprint();
-        const res = await POST("/api/attendance/checkin", {branch_id:branchId, geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords, device_fp:fp});
+        const fp = proxy ? null : await getDeviceFingerprint();
+        const res = await POST("/api/attendance/checkin", {branch_id:branchId, geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords, device_fp:fp, ...px});
         if(res.blocked) { notify(res.error, "error"); load(); return; }
         if(res.needsApproval) notify(`${res.lateMins}m late — approval sent ⏳`,"warn");
         else if(res.isLate) notify(`Checked in ${res.lateMins}m late ⚠`,"warn");
         else notify(`✅ Checked in at ${nowT()} — Shift ${res.slot||1}`);
       } else {
-        const res = await POST("/api/attendance/checkout", {branch_id:branchId, geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords});
+        const res = await POST("/api/attendance/checkout", {branch_id:branchId, geo_lat:coords?.latitude, geo_lng:coords?.longitude, geo_verified:!!coords, ...px});
         const h=Math.floor((res.worked_mins||0)/60), m=(res.worked_mins||0)%60;
         if(res.capped) notify(`⚠ ${res.message||"Hours capped"}`,"warn");
         else notify(`✅ Checked out at ${nowT()} — ${h}h ${m}m`);
       }
+      setProxy(null); loadProxy();
       load();
     } catch(e) { notify(e.message,"error"); }
   };
@@ -575,8 +585,23 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   ];
   const empCur = empGroups.find(g=>g.items.some(i=>i.k===page)) || empGroups[0];
   const pages={
-    home: <EmpHome user={user} branch={myBranch} todayAtt={todayAtt} pending={pending} loading={loading}
-            onScan={()=>setShowScanner(true)} onFieldCheckout={fieldCheckout} onBreak={doBreak} onRequestMissed={requestMissed}/>,
+    home: <><EmpHome user={user} branch={myBranch} todayAtt={todayAtt} pending={pending} loading={loading}
+            onScan={()=>{setProxy(null);setShowScanner(true);}} onFieldCheckout={fieldCheckout} onBreak={doBreak} onRequestMissed={requestMissed}/>
+          {termOK&&<div style={{margin:"0 20px 16px",background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:16,padding:14}}>
+            <p style={{fontWeight:700,fontSize:15,color:"#065f46",marginBottom:2}}>Store computer</p>
+            <p style={{fontSize:12.5,color:"#065f46",marginBottom:10}}>Mark your attendance here with a selfie.</p>
+            <button style={{...S.btn,marginTop:0}} onClick={()=>setSelfieOpen(true)}>📷 {todayAtt?.open?"Check out":"Check in"} with selfie</button>
+          </div>}
+          {proxyList.length>0&&<div style={{margin:"0 20px 20px",background:"#fff",border:"1px solid #e2e8f0",borderRadius:16,padding:14}}>
+            <p style={{fontWeight:700,fontSize:15,color:"#0f172a",marginBottom:2}}>Mark for a colleague</p>
+            <p style={{fontSize:12.5,color:"#475569",marginBottom:10}}>For teammates without a phone. You must be at the store.</p>
+            <div style={{display:"grid",gap:8}}>{proxyList.map(p=>(
+              <button key={p.id} onClick={()=>{setProxy(p);setShowScanner(true);}} style={{display:"flex",alignItems:"center",gap:10,minHeight:48,padding:"6px 10px",borderRadius:12,border:"1px solid #cbd5e1",background:"#f8fafc",cursor:"pointer",textAlign:"left"}}>
+                <GenderAvatar g={p.gender} size={34} photo={p.photo}/>
+                <span style={{flex:1,fontWeight:700,fontSize:14,color:"#0f172a"}}>{p.name}<br/><span style={{fontWeight:500,fontSize:12,color:"#475569"}}>{p.designation||""}</span></span>
+                <span style={{fontWeight:700,fontSize:13,color:p.open?"#b91c1c":"#047857"}}>{p.open?"Check out":"Check in"}</span>
+              </button>))}</div>
+          </div>}</>,
     shifts: <EmpShifts user={user} notify={notify}/>,
     history: <EmpHistory user={user} notify={notify}/>,
     salary: <EmpSalary user={user} notify={notify}/>,
@@ -589,7 +614,8 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   const pickGroup = g => setPage(g.items.some(i=>i.k===lastIn.current[g.id]) ? lastIn.current[g.id] : g.items[0].k);
   const body = (
     <>
-      {showScanner&&<QRScanner onScan={handleScan} onClose={()=>setShowScanner(false)} branches={branches} user={user}/>}
+      {selfieOpen&&<SelfieMark term={term} branchId={user.branch_id} isOpen={!!todayAtt?.open} notify={notify} onClose={()=>setSelfieOpen(false)} onDone={()=>{setSelfieOpen(false);load();}}/>}
+      {showScanner&&<QRScanner onScan={handleScan} onClose={()=>{setShowScanner(false);setProxy(null);}} branches={branches} user={user}/>}
       <GroupTabs items={empCur.items} page={page} setPage={setPage}/>
       <div style={{flex:1,overflowY:"auto",paddingBottom:100}}><div key={page} className="pg" style={{maxWidth:760,margin:"0 auto"}}>{pages[page]||pages.home}</div></div>
       <GlassBottomNav groups={empGroups} activeGroup={empCur.id} onPick={pickGroup}/>
@@ -1749,7 +1775,7 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
     default_shift_id:emp?.default_shift_id||"",manager_id:emp?.manager_id||"",
     date_of_joining:emp?.date_of_joining?String(emp.date_of_joining).split('T')[0]:today(),employee_code:emp?.employee_code||"",
     job_category_id:emp?.job_category_id||"",is_field:!!emp?.is_field,gender:emp?.gender||"",
-    aadhaar_no:emp?.aadhaar_no||"",blood_group:emp?.blood_group||"",address:emp?.address||"",emergency_contact_name:emp?.emergency_contact_name||"",emergency_contact_no:emp?.emergency_contact_no||"",
+    aadhaar_no:emp?.aadhaar_no||"",blood_group:emp?.blood_group||"",address:emp?.address||"",emergency_contact_name:emp?.emergency_contact_name||"",emergency_contact_no:emp?.emergency_contact_no||"",proxy_ok:!!emp?.proxy_ok,kiosk_ok:!!emp?.kiosk_ok,
   });
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   const [roleList,setRoleList]=useState([]);
@@ -1779,6 +1805,8 @@ function StaffForm({emp, branches, shifts, categories, activeOrgId, user, notify
             <button type="button" onClick={addRole} title="Create new role" style={{minHeight:42,padding:"0 12px",borderRadius:10,border:"1px solid #cbd5e1",background:"#fff",fontWeight:700,cursor:"pointer",marginBottom:12}}>+ New</button>
           </div></div>{inp("salary","Monthly Salary (₹)","number")}
         {inp("employee_code","Employee Code")}{inp("date_of_joining","Date of Joining","date")}
+        <label style={{gridColumn:"1 / -1",display:"flex",alignItems:"center",gap:10,padding:"4px 0 10px",cursor:"pointer",color:"#334155",fontSize:14,fontWeight:600}}><input type="checkbox" checked={!!f.proxy_ok} onChange={e=>set("proxy_ok",e.target.checked)}/> No phone — colleagues in this branch can mark attendance for this person</label>
+        <label style={{gridColumn:"1 / -1",display:"flex",alignItems:"center",gap:10,padding:"0 0 10px",cursor:"pointer",color:"#334155",fontSize:14,fontWeight:600}}><input type="checkbox" checked={!!f.kiosk_ok} onChange={e=>set("kiosk_ok",e.target.checked)}/> Approved to mark attendance on the store computer (selfie)</label>
         {inp("aadhaar_no","Aadhaar Number (12 digits)")}
         <div><label style={S.label}>Blood Group</label>
           <select style={S.select} value={f.blood_group} onChange={e=>set("blood_group",e.target.value)}>
@@ -2034,7 +2062,56 @@ function AdminApprovals({user, notify, activeOrgId}) {
   );
 }
 
+const getTerm=()=>{ try{ return JSON.parse(localStorage.getItem("saa_terminal")||"null"); }catch(e){ return null; } };
+function SelfieMark({term, branchId, isOpen, notify, onClose, onDone}) {
+  const vref=useRef(null), sref=useRef(null);
+  const [shot,setShot]=useState(null), [busy,setBusy]=useState(false), [err,setErr]=useState("");
+  useEffect(()=>{
+    let alive=true;
+    navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640,height:480},audio:false})
+      .then(st=>{ if(!alive){st.getTracks().forEach(t=>t.stop());return;} sref.current=st; if(vref.current){vref.current.srcObject=st; vref.current.play().catch(()=>{});} })
+      .catch(()=>setErr("Camera not available. Allow camera access in the browser."));
+    return ()=>{ alive=false; if(sref.current) sref.current.getTracks().forEach(t=>t.stop()); };
+  },[]);
+  const snap=()=>{
+    const v=vref.current; if(!v||!v.videoWidth) return;
+    const w=320, h=Math.round(320*v.videoHeight/v.videoWidth), cv=document.createElement("canvas"); cv.width=w; cv.height=h;
+    cv.getContext("2d").drawImage(v,0,0,w,h); setShot(cv.toDataURL("image/jpeg",0.7));
+  };
+  const go=async()=>{
+    setBusy(true);
+    try{
+      await POST("/api/attendance/terminal-photo",{terminal_token:term.token,photo:shot,kind:isOpen?"out":"in"});
+      const res=await POST("/api/attendance/"+(isOpen?"checkout":"checkin"),{branch_id:branchId,terminal_token:term.token,geo_verified:true});
+      if(res.blocked){ notify(res.error,"error"); onDone(); return; }
+      notify(isOpen?"✅ Checked out":(res.isLate?`Checked in ${res.lateMins}m late ⚠`:"✅ Checked in"));
+      onDone();
+    }catch(e){ notify(e.message,"error"); setBusy(false); }
+  };
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(2,6,23,.75)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{background:"#fff",borderRadius:18,padding:18,width:"100%",maxWidth:460}}>
+        <p style={{fontWeight:700,fontSize:17,color:"#0f172a",marginBottom:2}}>{isOpen?"Check out":"Check in"} with selfie</p>
+        <p style={{fontSize:13,color:"#475569",marginBottom:10}}>Look at the camera. Your photo is kept for 7 days for verification, then deleted.</p>
+        {err?<p style={{color:"#be123c",fontWeight:700,fontSize:14}}>{err}</p>:
+          shot?<img src={shot} alt="" style={{width:"100%",borderRadius:12,display:"block"}}/>:
+          <video ref={vref} playsInline muted style={{width:"100%",borderRadius:12,background:"#0f172a",display:"block",transform:"scaleX(-1)"}}/>}
+        <div style={{display:"flex",gap:8,marginTop:12}}>
+          {!shot&&!err&&<button style={{...S.btn,marginTop:0}} onClick={snap}>📷 Take photo</button>}
+          {shot&&<button style={{...S.btn,marginTop:0}} disabled={busy} onClick={go}>{busy?"Saving…":(isOpen?"Confirm check out":"Confirm check in")}</button>}
+          {shot&&!busy&&<button style={{...S.outline,minHeight:44}} onClick={()=>setShot(null)}>Retake</button>}
+          <button style={{...S.outline,minHeight:44}} onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 function BranchQRCard({br, notify}) {
+  const [term,setTerm]=useState(getTerm());
+  const regTerm=async()=>{ try{ const r=await POST("/api/terminals",{branch_id:br.id}); const t={token:r.token,branch_id:r.branch_id,branch_name:r.branch_name}; localStorage.setItem("saa_terminal",JSON.stringify(t)); setTerm(t); notify("This computer is now the store computer ✓"); }catch(e){ notify(e.message,"error"); } };
+  const unTerm=()=>{ localStorage.removeItem("saa_terminal"); setTerm(null); notify("Store computer removed from this browser"); };
+  const isThis=term&&String(term.branch_id)===String(br.id);
+
   const ref=useRef(null);
   const png=()=>{
     const canvas=ref.current?.querySelector("canvas");
@@ -2060,6 +2137,7 @@ function BranchQRCard({br, notify}) {
         <button style={{flex:1,height:34,borderRadius:9,border:"none",background:"#047857",color:"#fff",fontWeight:700,fontSize:12.5,cursor:"pointer"}} onClick={png}>PNG</button>
         <button style={{flex:1,height:34,borderRadius:9,border:"1px solid #cbd5e1",background:"#fff",color:"#0f172a",fontWeight:700,fontSize:12.5,cursor:"pointer"}} onClick={pdf}>Print</button>
       </div>
+      <button style={{width:"100%",marginTop:6,height:34,borderRadius:9,border:`1px solid ${isThis?"#047857":"#cbd5e1"}`,background:isThis?"#ecfdf5":"#fff",color:isThis?"#047857":"#0f172a",fontWeight:700,fontSize:12.5,cursor:"pointer"}} onClick={isThis?unTerm:regTerm}>{isThis?"✓ This computer is the store computer (remove)":"💻 Use this computer for selfie attendance"}</button>
     </div>
   );
 }
@@ -2392,7 +2470,7 @@ function AdminSettings({user, notify, activeOrgId}) {
   };
 
   if(loading||!settings) return <Spinner/>;
-  const fields=[["grace_period_mins","Grace period (mins)"],["late_deduction_per_occ","Late deduction (₹)"],["max_allowed_lates_per_month","Max lates/month"],["missed_checkout_penalty","Missed check-out penalty (₹)"],["excess_late_penalty","Excess late penalty (₹)"],["unauth_leave_penalty","Unauth leave penalty (₹)"],["no_show_penalty","No-show penalty (₹)"],["casual_leave_per_month","Casual leave/month"],["working_days_per_month","Working days/month"],["geo_fence_radius_meters","Geo-fence radius (m)"]];
+  const fields=[["grace_period_mins","Grace period (mins)"],["late_deduction_per_occ","Late deduction (₹)"],["max_allowed_lates_per_month","Max lates/month"],["missed_checkout_penalty","Missed check-out penalty (₹)"],["auto_checkout_lead_mins","Auto check-out after shift end (mins)"],["excess_late_penalty","Excess late penalty (₹)"],["unauth_leave_penalty","Unauth leave penalty (₹)"],["no_show_penalty","No-show penalty (₹)"],["casual_leave_per_month","Casual leave/month"],["working_days_per_month","Working days/month"],["geo_fence_radius_meters","Geo-fence radius (m)"]];
   <><label style={S.label}>Early checkout flat penalty (₹)</label><input style={S.input} type="number" value={settings.early_checkout_flat_penalty || 50}
     onChange={e => setSettings(s => ({ ...s, early_checkout_flat_penalty: e.target.value }))} /><p style={{ color: C.gr500, fontSize: 12, marginBottom: 10 }}>Fixed penalty per early checkout + proportional hourly deduction auto-calculated from salary</p></>
   return(
@@ -2611,6 +2689,7 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
   const openEdit = (empId, date, empName) => {
     const rec = getRec(empId, date);
     setEditRec({ employee_id: empId, date, name: empName, by: rec?.admin_edited ? (rec.edited_by_name||"admin") : null, byAt: rec?.edited_at });
+    GET("/api/attendance/photos",{employee_id:empId,date}).then(p=>setEditRec(e=>e&&e.employee_id===empId&&e.date===date?{...e,photos:p||[]}:e)).catch(()=>{});
     setEditForm({
       cin: rec?.check_in_time ? String(rec.check_in_time).slice(0, 5) : "",
       cout: rec?.check_out_time ? String(rec.check_out_time).slice(0, 5) : "",
@@ -2810,6 +2889,7 @@ function AdminAttendanceTable({ user, notify, activeOrgId }) {
               <div>
                 <p style={{ color: "#047857", fontWeight:700, fontSize: 17 }}>Edit Attendance</p>
                 <p style={{ color: "#475569", fontSize: 13 }}>{editRec.name} · {fmtDF(editRec.date)}</p>
+                {(editRec.photos||[]).length>0&&<div style={{display:"flex",gap:8,margin:"6px 0"}}>{editRec.photos.map(p=><div key={p.id} style={{textAlign:"center"}}><img src={p.photo} alt="" style={{width:84,height:63,objectFit:"cover",borderRadius:8,border:"1px solid #cbd5e1"}}/><p style={{fontSize:11,color:"#475569",margin:0}}>{p.kind==="in"?"Check in":"Check out"} · {new Date(p.created_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}</p></div>)}</div>}
                 {editRec.by&&<p style={{ color: "#b45309", fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>✎ Corrected by {editRec.by}{editRec.byAt?` · ${new Date(editRec.byAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:""}</p>}
               </div>
               <button onClick={() => setEditRec(null)} style={{ background: "rgba(34,197,94,.14)", border: "none", borderRadius: 10, width: 36, height: 36, cursor: "pointer", color: "#15803d", fontSize: 16 }}>✕</button>
