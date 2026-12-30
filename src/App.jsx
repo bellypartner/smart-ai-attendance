@@ -500,7 +500,7 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
     setShowScanner(false);
     const scBr = branches.find(b=>b.id===qd.branchId);
     if(!scBr) { notify("Branch not found", "error"); return; }
-    if(todayAtt?.status==="in" && (pending?.is_field ?? user.is_field)) { fieldCheckout(); return; }
+    if(todayAtt?.status==="in" && (pending?.is_field || user.is_field || /deliver/i.test(user.designation||""))) { fieldCheckout(); return; }
     if(pending?.record) { notify("Resolve your pending check-out first", "error"); return; }
     if(todayAtt?.status==="done") { notify("Both shifts complete for today", "error"); return; }
     notify("📍 Checking your location…", "info");
@@ -610,7 +610,7 @@ function EmpHome({user, branch, todayAtt, pending, loading, onScan, onFieldCheck
   const rows = todayAtt?.rows || [];
   const open = todayAtt?.open || null;
   const status = todayAtt?.status || "out";
-  const isField = !!(pending?.is_field ?? user.is_field);
+  const isField = !!(pending?.is_field || user.is_field || /deliver/i.test(user.designation||""));
   const blocked = !!pending?.record;
   const [stats, setStats] = useState(null);
   const [, setTick] = useState(0);
