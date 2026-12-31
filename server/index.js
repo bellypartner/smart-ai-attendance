@@ -2327,13 +2327,6 @@ app.delete('/api/salary-adjustments/:id', auth(['super_admin','org_admin','branc
 });
 
 // ============================================================
-// CATCH-ALL — Serve React PWA
-// ============================================================
-app.get('*', (req, res) => {
-  res.sendFile(path.join(DIST, 'index.html'));
-});
-
-// ============================================================
 // BREAKS, MISSED CHECK-OUT, PENALTIES (added)
 // ============================================================
 const MGR_ROLES = ['super_admin', 'org_admin', 'branch_admin'];
@@ -2641,6 +2634,13 @@ async function runAutoClose() {
     }
   } catch (e) { console.error('autoClose', e.message); }
 }
+// ============================================================
+// CATCH-ALL — Serve React PWA
+// ============================================================
+app.get('*', (req, res) => {
+  res.sendFile(path.join(DIST, 'index.html'));
+});
+
 ensureSchema().then(() => { setInterval(runReminders, 5 * 60 * 1000); setInterval(runAutoClose, 5 * 60 * 1000); setTimeout(runAutoClose, 20000); });
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`SmartAi Attendance running on port ${PORT}`);
