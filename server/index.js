@@ -10,6 +10,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
 import path from 'path';
+import { randomBytes } from 'crypto';
 import { fileURLToPath } from 'url';
 import webpush from 'web-push';
 import 'dotenv/config';
@@ -755,7 +756,7 @@ app.post('/api/terminals', auth(['super_admin', 'org_admin', 'branch_admin']), a
     const { rows: b } = await db('SELECT id, org_id, name FROM branches WHERE id=$1', [branch_id]);
     if (!b[0]) return res.status(404).json({ error: 'Branch not found' });
     if (req.user.role === 'branch_admin' && String(b[0].id) !== String(req.user.branch_id)) return res.status(403).json({ error: 'Only for your own branch' });
-    const token = require('crypto').randomBytes(24).toString('hex');
+    const token = randomBytes(24).toString('hex');
     await db('INSERT INTO store_terminals (org_id, branch_id, token, name) VALUES ($1,$2,$3,$4)', [b[0].org_id, b[0].id, token, name || (b[0].name + ' store computer')]);
     res.json({ token, branch_id: b[0].id, branch_name: b[0].name });
   } catch (e) { res.status(500).json({ error: e.message }); }
