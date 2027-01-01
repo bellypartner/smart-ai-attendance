@@ -3,7 +3,7 @@
 // Save this file as: public/sw.js
 // ============================================================
 
-const CACHE_NAME = 'smartai-v1';
+const CACHE_NAME = 'smartai-v2';
 
 // Install
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('install', e => {
 
 // Activate
 self.addEventListener('activate', e => {
-  e.waitUntil(clients.claim());
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => clients.claim()));
 });
 
 // Push notification received
@@ -61,9 +61,14 @@ self.addEventListener('message', e => {
     }
   }
 });
+// Network-first for pages (offline fallback to cached shell); static assets cached as they load
 self.addEventListener('fetch', e => {
-  if(e.request.url.includes('/api/')) return; // don't cache API
+  const req = e.request;
+  if (req.method !== 'GET' || req.url.includes('/api/') || !req.url.startsWith(self.location.origin)) return;
   e.respondWith(
-    caches.match(e.request).then(r => r || fetch(e.request))
+    fetch(req).then(res => {
+      if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put(req.mode === 'navigate' ? '/' : req, copy)); }
+      return res;
+    }).catch(() => caches.match(req.mode === 'navigate' ? '/' : req).then(r => r || Response.error()))
   );
 });
