@@ -66,7 +66,7 @@ async function createNotification(userId, orgId, title, body, type, refId) {
 
 // ── MIDDLEWARE ────────────────────────────────────────────────
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '12mb' }));
 
 // ── SERVE REACT BUILD ─────────────────────────────────────────
 const DIST = path.join(__dirname, '..', 'dist');
@@ -2557,6 +2557,16 @@ async function ensureSchema() {
     await db(`ALTER TABLE org_settings ADD COLUMN IF NOT EXISTS auto_checkout_lead_mins integer DEFAULT 30`);
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS proxy_ok boolean DEFAULT false`);
     await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS kiosk_ok boolean DEFAULT false`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS dob date`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_email text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS father_name text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS pan_no text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account_no text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_ifsc text`);
+    await db(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_name text`);
+    await db(`CREATE TABLE IF NOT EXISTS hr_documents (id ${pk}, org_id ${uT}, title text NOT NULL, category text, filename text, mime text, data text, required boolean DEFAULT true, version integer DEFAULT 1, active boolean DEFAULT true, created_by ${uT}, created_at timestamptz DEFAULT now())`);
+    await db(`CREATE TABLE IF NOT EXISTS hr_doc_acks (id ${pk}, document_id ${idT}, version integer, user_id ${uT}, agreed_at timestamptz DEFAULT now(), UNIQUE (document_id, user_id, version))`);
+    await db(`CREATE TABLE IF NOT EXISTS contracts (id ${pk}, org_id ${uT}, employee_id ${uT}, title text, body text, designation text, salary numeric, start_date date, end_date date, status text DEFAULT 'pending_employee', admin_name text, admin_signature text, admin_signed_at timestamptz, employee_signature text, employee_sign_name text, employee_signed_at timestamptz, created_by ${uT}, created_at timestamptz DEFAULT now())`);
     await db(`CREATE TABLE IF NOT EXISTS store_terminals (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, branch_id ${uT === 'uuid' ? 'uuid' : uT}, token text UNIQUE NOT NULL, name text, created_at timestamptz DEFAULT now())`);
     await db(`CREATE TABLE IF NOT EXISTS attendance_photos (id ${pk}, org_id ${uT === 'uuid' ? 'uuid' : uT}, employee_id ${uT === 'uuid' ? 'uuid' : uT}, branch_id ${uT === 'uuid' ? 'uuid' : uT}, date date, kind text, photo text, created_at timestamptz DEFAULT now())`);
     await db(`ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS missed_checkout boolean DEFAULT false`);
@@ -2634,6 +2644,190 @@ async function runAutoClose() {
     }
   } catch (e) { console.error('autoClose', e.message); }
 }
+// ============================================================
+// EMPLOYEE SELF PROFILE, HR DOCUMENTS (policies, handbook), CONTRACTS
+// ============================================================
+const PROFILE_FIELDS = ['aadhaar_no', 'blood_group', 'address', 'emergency_contact_name', 'emergency_contact_no', 'dob', 'personal_email', 'father_name', 'pan_no', 'bank_account_no', 'bank_ifsc', 'bank_name'];
+const isAdminRole = r => ['super_admin', 'org_admin'].includes(r);
+app.get('/api/me/profile', auth(), async (req, res) => {
+  try {
+    const { rows } = await db(`SELECT u.id, u.name, u.phone, u.designation, u.gender, u.photo, u.date_of_joining, u.employee_code, b.name AS branch_name,
+        u.aadhaar_no, u.blood_group, u.address, u.emergency_contact_name, u.emergency_contact_no, u.dob, u.personal_email, u.father_name, u.pan_no, u.bank_account_no, u.bank_ifsc, u.bank_name
+      FROM users u LEFT JOIN branches b ON b.id=u.branch_id WHERE u.id=$1`, [req.user.id]);
+    res.json(rows[0] || {});
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.patch('/api/me/profile', auth(), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const clean = v => (v === undefined ? undefined : (String(v).trim() === '' ? null : String(v).trim()));
+    if (b.aadhaar_no && !/^\d{12}$/.test(String(b.aadhaar_no).replace(/\s/g, ''))) return res.status(400).json({ error: 'Aadhaar must be 12 digits' });
+    if (b.pan_no && !/^[A-Za-z]{5}\d{4}[A-Za-z]$/.test(String(b.pan_no).trim())) return res.status(400).json({ error: 'PAN looks wrong (e.g. ABCDE1234F)' });
+    if (b.emergency_contact_no && !/^\d{10}$/.test(String(b.emergency_contact_no).replace(/\s/g, ''))) return res.status(400).json({ error: 'Emergency contact must be 10 digits' });
+    if (b.bank_ifsc && !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(String(b.bank_ifsc).trim())) return res.status(400).json({ error: 'IFSC looks wrong (e.g. SBIN0001234)' });
+    if (b.dob && isNaN(Date.parse(b.dob))) return res.status(400).json({ error: 'Invalid date of birth' });
+    const sets = [], vals = [req.user.id];
+    for (const f of PROFILE_FIELDS) {
+      if (b[f] === undefined) continue;
+      let v = clean(b[f]);
+      if (v && f === 'aadhaar_no') v = v.replace(/\s/g, '');
+      if (v && f === 'pan_no') v = v.toUpperCase();
+      if (v && f === 'bank_ifsc') v = v.toUpperCase();
+      vals.push(v); sets.push(`${f}=$${vals.length}`);
+    }
+    if (!sets.length) return res.json({ ok: true });
+    await db(`UPDATE users SET ${sets.join(', ')}, updated_at=now() WHERE id=$1`, vals);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/employees/:id/profile', auth(['super_admin', 'org_admin', 'branch_admin']), async (req, res) => {
+  try {
+    const tg = await teamGuard(req, req.params.id);
+    if (tg) return res.status(403).json({ error: tg });
+    const { rows } = await db(`SELECT u.id, u.name, u.phone, u.designation, u.salary, u.date_of_joining, u.employee_code, u.address, u.aadhaar_no, u.blood_group, u.dob, u.personal_email, u.father_name, u.pan_no, u.bank_account_no, u.bank_ifsc, u.bank_name, u.emergency_contact_name, u.emergency_contact_no, b.name AS branch_name, o.name AS org_name
+      FROM users u LEFT JOIN branches b ON b.id=u.branch_id LEFT JOIN organizations o ON o.id=u.org_id WHERE u.id=$1`, [req.params.id]);
+    res.json(rows[0] || {});
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── HR documents ───────────────────────────────────────────
+app.get('/api/documents', auth(), async (req, res) => {
+  try {
+    const oid = isAdminRole(req.user.role) ? (orgId(req) || req.user.org_id) : req.user.org_id;
+    const { rows } = await db(`SELECT d.id, d.title, d.category, d.filename, d.mime, d.required, d.version, d.active, d.created_at,
+        EXISTS (SELECT 1 FROM hr_doc_acks a WHERE a.document_id=d.id AND a.user_id=$2 AND a.version=d.version) AS agreed,
+        (SELECT agreed_at FROM hr_doc_acks a WHERE a.document_id=d.id AND a.user_id=$2 AND a.version=d.version) AS agreed_at,
+        (SELECT count(*) FROM hr_doc_acks a WHERE a.document_id=d.id AND a.version=d.version)::int AS agreed_count
+      FROM hr_documents d WHERE d.org_id=$1 ${isAdminRole(req.user.role) ? '' : 'AND d.active=true'} ORDER BY d.category NULLS LAST, d.title`, [oid, req.user.id]);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/documents/:id/file', auth(), async (req, res) => {
+  try {
+    const { rows } = await db('SELECT id, org_id, filename, mime, data FROM hr_documents WHERE id=$1', [req.params.id]);
+    const d = rows[0];
+    if (!d || (req.user.role !== 'super_admin' && String(d.org_id) !== String(req.user.org_id))) return res.status(404).json({ error: 'Not found' });
+    res.json({ filename: d.filename, mime: d.mime, data: d.data });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/documents', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { title, category, filename, mime, data, required } = req.body || {};
+    if (!title || !data) return res.status(400).json({ error: 'Title and file are required' });
+    if (typeof data !== 'string' || !/^data:(application\/pdf|image\/(png|jpeg|webp));base64,/.test(data)) return res.status(400).json({ error: 'Upload a PDF or image' });
+    if (data.length > 9000000) return res.status(400).json({ error: 'File too large (max about 6 MB)' });
+    const oid = orgId(req) || req.user.org_id;
+    const { rows } = await db('INSERT INTO hr_documents (org_id, title, category, filename, mime, data, required, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id', [oid, title, category || 'Policy', filename || null, mime || null, data, required !== false, req.user.id]);
+    if (required !== false) {
+      const { rows: us } = await db(`SELECT id FROM users WHERE org_id=$1 AND role IN ('employee','branch_admin') AND COALESCE(status,'active')='active' AND is_active IS NOT FALSE`, [oid]);
+      for (const u of us) await createNotification(u.id, oid, 'New document to read', `${title} — please read and agree`, 'document', rows[0].id);
+    }
+    res.json({ ok: true, id: rows[0].id });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.patch('/api/documents/:id', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { title, category, required, active, data, filename, mime } = req.body || {};
+    const { rows } = await db('SELECT * FROM hr_documents WHERE id=$1', [req.params.id]);
+    const d = rows[0];
+    if (!d || (req.user.role !== 'super_admin' && String(d.org_id) !== String(req.user.org_id))) return res.status(404).json({ error: 'Not found' });
+    let ver = d.version, newData = d.data;
+    if (data) {
+      if (!/^data:(application\/pdf|image\/(png|jpeg|webp));base64,/.test(data) || data.length > 9000000) return res.status(400).json({ error: 'Invalid or too large file' });
+      newData = data; ver = d.version + 1;   // new file = everyone must agree again
+    }
+    await db('UPDATE hr_documents SET title=$2, category=$3, required=$4, active=$5, data=$6, filename=$7, mime=$8, version=$9 WHERE id=$1',
+      [d.id, title ?? d.title, category ?? d.category, required ?? d.required, active ?? d.active, newData, data ? (filename || d.filename) : d.filename, data ? (mime || d.mime) : d.mime, ver]);
+    res.json({ ok: true, version: ver });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/documents/:id', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { rows } = await db('SELECT org_id FROM hr_documents WHERE id=$1', [req.params.id]);
+    if (!rows[0] || (req.user.role !== 'super_admin' && String(rows[0].org_id) !== String(req.user.org_id))) return res.status(404).json({ error: 'Not found' });
+    await db('DELETE FROM hr_doc_acks WHERE document_id=$1', [req.params.id]);
+    await db('DELETE FROM hr_documents WHERE id=$1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/documents/:id/agree', auth(), async (req, res) => {
+  try {
+    const { rows } = await db('SELECT id, org_id, version, active FROM hr_documents WHERE id=$1', [req.params.id]);
+    const d = rows[0];
+    if (!d || !d.active || String(d.org_id) !== String(req.user.org_id)) return res.status(404).json({ error: 'Not found' });
+    await db('INSERT INTO hr_doc_acks (document_id, version, user_id) VALUES ($1,$2,$3) ON CONFLICT (document_id, user_id, version) DO NOTHING', [d.id, d.version, req.user.id]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/documents/:id/acks', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { rows: dd } = await db('SELECT org_id, version FROM hr_documents WHERE id=$1', [req.params.id]);
+    if (!dd[0] || (req.user.role !== 'super_admin' && String(dd[0].org_id) !== String(req.user.org_id))) return res.status(404).json({ error: 'Not found' });
+    const { rows } = await db(`SELECT u.id, u.name, u.designation, b.name AS branch_name, a.agreed_at
+      FROM users u LEFT JOIN branches b ON b.id=u.branch_id
+      LEFT JOIN hr_doc_acks a ON a.user_id=u.id AND a.document_id=$1 AND a.version=$3
+      WHERE u.org_id=$2 AND u.role IN ('employee','branch_admin') AND COALESCE(u.status,'active')='active' AND u.is_active IS NOT FALSE
+      ORDER BY (a.agreed_at IS NULL) DESC, u.name`, [req.params.id, dd[0].org_id, dd[0].version]);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Contracts ──────────────────────────────────────────────
+app.get('/api/contracts', auth(), async (req, res) => {
+  try {
+    const admin = isAdminRole(req.user.role);
+    const oid = admin ? (orgId(req) || req.user.org_id) : req.user.org_id;
+    const { rows } = await db(`SELECT c.id, c.employee_id, c.title, c.designation, c.salary, c.start_date, c.end_date, c.status, c.admin_name, c.admin_signed_at, c.employee_signed_at, c.created_at, u.name AS employee_name
+      FROM contracts c JOIN users u ON u.id=c.employee_id WHERE c.org_id=$1 ${admin ? '' : 'AND c.employee_id=$2'} ORDER BY c.created_at DESC`, admin ? [oid] : [oid, req.user.id]);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/contracts/:id', auth(), async (req, res) => {
+  try {
+    const { rows } = await db(`SELECT c.*, u.name AS employee_name FROM contracts c JOIN users u ON u.id=c.employee_id WHERE c.id=$1`, [req.params.id]);
+    const c = rows[0];
+    const admin = isAdminRole(req.user.role);
+    if (!c || (req.user.role !== 'super_admin' && String(c.org_id) !== String(req.user.org_id)) || (!admin && String(c.employee_id) !== String(req.user.id))) return res.status(404).json({ error: 'Not found' });
+    res.json(c);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/contracts', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { employee_id, title, body, designation, salary, start_date, end_date, admin_signature, admin_name } = req.body || {};
+    if (!employee_id || !title || !body) return res.status(400).json({ error: 'Employee, title and contract text are required' });
+    if (!admin_signature || !String(admin_signature).startsWith('data:image/') || admin_signature.length > 300000) return res.status(400).json({ error: 'Sign the contract first' });
+    const { rows: e } = await db('SELECT id, org_id FROM users WHERE id=$1', [employee_id]);
+    if (!e[0] || (req.user.role !== 'super_admin' && String(e[0].org_id) !== String(req.user.org_id))) return res.status(404).json({ error: 'Employee not found' });
+    const { rows } = await db(`INSERT INTO contracts (org_id, employee_id, title, body, designation, salary, start_date, end_date, status, admin_name, admin_signature, admin_signed_at, created_by)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending_employee',$9,$10,now(),$11) RETURNING id`,
+      [e[0].org_id, employee_id, title, body, designation || null, salary || null, start_date || null, end_date || null, admin_name || req.user.name, admin_signature, req.user.id]);
+    await createNotification(employee_id, e[0].org_id, 'Contract ready to sign', title, 'contract', rows[0].id);
+    res.json({ ok: true, id: rows[0].id });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/contracts/:id/sign', auth(), async (req, res) => {
+  try {
+    const { signature, name } = req.body || {};
+    if (!signature || !String(signature).startsWith('data:image/') || signature.length > 300000) return res.status(400).json({ error: 'Please sign first' });
+    const { rows } = await db('SELECT * FROM contracts WHERE id=$1', [req.params.id]);
+    const c = rows[0];
+    if (!c || String(c.employee_id) !== String(req.user.id)) return res.status(404).json({ error: 'Not found' });
+    if (c.status !== 'pending_employee') return res.status(400).json({ error: 'This contract cannot be signed now' });
+    await db(`UPDATE contracts SET employee_signature=$2, employee_sign_name=$3, employee_signed_at=now(), status='signed' WHERE id=$1`, [c.id, signature, name || req.user.name]);
+    if (c.created_by) await createNotification(c.created_by, c.org_id, 'Contract signed', `${req.user.name} signed: ${c.title}`, 'contract', c.id);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/contracts/:id/cancel', auth(['super_admin', 'org_admin']), async (req, res) => {
+  try {
+    const { rows } = await db('SELECT org_id, status FROM contracts WHERE id=$1', [req.params.id]);
+    if (!rows[0] || (req.user.role !== 'super_admin' && String(rows[0].org_id) !== String(req.user.org_id))) return res.status(404).json({ error: 'Not found' });
+    if (rows[0].status === 'signed') return res.status(400).json({ error: 'A signed contract cannot be cancelled' });
+    await db(`UPDATE contracts SET status='cancelled' WHERE id=$1`, [req.params.id]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ============================================================
 // CATCH-ALL — Serve React PWA
 // ============================================================

@@ -593,6 +593,7 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
     {id:"home",label:"Home",ic:"house",items:[{k:"home",l:"Home",ic:"house"}]},
     {id:"attendance",label:"Attendance",ic:"calendar-check",items:[{k:"history",l:"History",ic:"clipboard-list"},{k:"calendar",l:"Calendar",ic:"calendar-days"},{k:"shifts",l:"Shifts",ic:"clock"}]},
     {id:"pay",label:"Pay",ic:"wallet",items:[{k:"salary",l:"Salary",ic:"banknote"},{k:"advances",l:"Advances",ic:"credit-card"}]},
+    {id:"docs",label:"Docs",ic:"file-text",items:[{k:"documents",l:"Documents",ic:"file-text"},{k:"contracts",l:"Contracts",ic:"briefcase"}]},
     {id:"me",label:"Profile",ic:"user",items:[{k:"profile",l:"Profile",ic:"user"}]},
   ];
   const empCur = empGroups.find(g=>g.items.some(i=>i.k===page)) || empGroups[0];
@@ -618,6 +619,8 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
     history: <EmpHistory user={user} notify={notify}/>,
     salary: <EmpSalary user={user} notify={notify}/>,
     profile: <EmpProfile user={user} notify={notify}/>,
+    documents: <EmpDocuments user={user} notify={notify}/>,
+    contracts: <EmpContracts user={user} notify={notify}/>,
     advances: <EmpAdvances user={user} notify={notify}/>,
     calendar: <AttendanceCalendar user={user} notify={notify} isAdmin={false} activeOrgId={user.org_id}/>,
   };
@@ -626,6 +629,7 @@ function EmpApp({user, notify, page, setPage, onLogout, embedded}) {
   const pickGroup = g => setPage(g.items.some(i=>i.k===lastIn.current[g.id]) ? lastIn.current[g.id] : g.items[0].k);
   const body = (
     <>
+      <AgreementGate user={user} notify={notify}/>
       {selfieOpen&&<SelfieMark term={term} branchId={user.branch_id} isOpen={!!todayAtt?.open} notify={notify} onClose={()=>setSelfieOpen(false)} onDone={()=>{setSelfieOpen(false);load();}}/>}
       {showScanner&&<QRScanner onScan={handleScan} onClose={()=>{setShowScanner(false);setProxy(null);}} branches={branches} user={user}/>}
       <GroupTabs items={empCur.items} page={page} setPage={setPage}/>
@@ -1050,10 +1054,366 @@ function EmpProfile({user, notify}) {
           </div>
         ))}
       </div>
+      <EmpProfileDetails user={user} notify={notify}/>
       <div style={{background:C.card,borderRadius:20,padding:20,marginTop:16,boxShadow:`0 2px 10px rgba(15,23,42,.10)`}}>
         <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:14}}>🔑 Change Password</p>
         <ChangePasswordBox notify={notify}/>
       </div>
+    </div>
+  );
+}
+
+// ── HR: signature pad, documents, contracts, editable profile ───────────
+function SignaturePad({onChange, height=140}) {
+  const ref = useRef(null); const drawing = useRef(false); const last = useRef(null);
+  const [has, setHas] = useState(false);
+  const pos = e => { const r = ref.current.getBoundingClientRect(); return [(e.clientX-r.left)*(ref.current.width/r.width), (e.clientY-r.top)*(ref.current.height/r.height)]; };
+  const down = e => { e.preventDefault(); drawing.current = true; last.current = pos(e); ref.current.setPointerCapture&&ref.current.setPointerCapture(e.pointerId); };
+  const move = e => {
+    if(!drawing.current) return; e.preventDefault();
+    const c = ref.current.getContext("2d"); const p = pos(e);
+    c.strokeStyle = "#1e2982"; c.lineWidth = 3; c.lineCap = "round"; c.lineJoin = "round";
+    c.beginPath(); c.moveTo(last.current[0], last.current[1]); c.lineTo(p[0], p[1]); c.stroke(); last.current = p;
+  };
+  const up = () => { if(!drawing.current) return; drawing.current = false; setHas(true); onChange(ref.current.toDataURL("image/png")); };
+  const clear = () => { const c = ref.current; c.getContext("2d").clearRect(0,0,c.width,c.height); setHas(false); onChange(null); };
+  return (
+    <div>
+      <canvas ref={ref} width={600} height={height*600/320} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
+        style={{width:"100%",height,background:"#f8fafc",border:"1.5px dashed #94a3b8",borderRadius:12,touchAction:"none",display:"block"}}/>
+      <div style={{display:"flex",justifyContent:"space-between",marginTop:6,fontSize:12.5,color:"#475569"}}>
+        <span>{has?"Signature captured":"Sign here with finger or mouse"}</span>
+        <button type="button" onClick={clear} style={{background:"none",border:"none",color:"#4338ca",fontWeight:700,cursor:"pointer",fontSize:13}}>Clear</button>
+      </div>
+    </div>
+  );
+}
+
+const openDoc = async (id, notify) => {
+  const w = window.open("", "_blank");
+  try {
+    const f = await GET("/api/documents/"+id+"/file");
+    const bin = atob(f.data.split(",")[1]); const arr = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([arr],{type:f.mime||f.data.slice(5,f.data.indexOf(";"))}));
+    if(w) w.location.href = url; else window.location.href = url;
+  } catch(e) { if(w) w.close(); notify&&notify(e.message||"Could not open","error"); }
+};
+const fileToDataUrl = f => new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(new Error("Could not read file")); r.readAsDataURL(f); });
+
+function AgreementGate({user, notify}) {
+  const [docs, setDocs] = useState([]); const [seen, setSeen] = useState({}); const [ticked, setTicked] = useState({}); const [busy, setBusy] = useState(false);
+  const load = () => GET("/api/documents").then(r=>setDocs(Array.isArray(r)?r:[])).catch(()=>{});
+  useEffect(()=>{ if(user.role!=="super_admin") load(); },[user.id]);
+  const pending = docs.filter(d=>d.required && d.active && !d.agreed);
+  if(!pending.length) return null;
+  const ready = pending.filter(d=>ticked[d.id]);
+  const agree = async () => {
+    setBusy(true);
+    try { for(const d of ready) await POST("/api/documents/"+d.id+"/agree",{}); notify("Thank you — recorded ✓"); await load(); }
+    catch(e) { notify(e.message,"error"); } finally { setBusy(false); }
+  };
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(15,18,64,.82)",zIndex:400,display:"flex",alignItems:"center",justifyContent:"center",padding:14}}>
+      <div style={{background:"#fff",borderRadius:20,padding:20,width:"100%",maxWidth:520,maxHeight:"92vh",overflowY:"auto"}}>
+        <p style={{fontWeight:800,fontSize:19,color:"#0f172a",marginBottom:4}}>Please read and agree</p>
+        <p style={{fontSize:13.5,color:"#475569",marginBottom:14}}>Open each document, read it, then tick to agree. You must agree to continue.</p>
+        {pending.map(d=>(
+          <div key={d.id} style={{border:"1px solid #e2e8f0",borderRadius:14,padding:12,marginBottom:10}}>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <div style={{flex:1}}><p style={{fontWeight:700,fontSize:14.5,color:"#0f172a"}}>{d.title}</p><p style={{fontSize:12,color:"#475569"}}>{d.category}{d.version>1?` · updated (v${d.version})`:""}</p></div>
+              <button style={{...S.outline,minHeight:40,padding:"0 14px"}} onClick={()=>{ setSeen(p=>({...p,[d.id]:true})); openDoc(d.id,notify); }}>Open</button>
+            </div>
+            <label style={{display:"flex",gap:8,alignItems:"center",marginTop:10,fontSize:13.5,color:seen[d.id]?"#0f172a":"#94a3b8",cursor:seen[d.id]?"pointer":"not-allowed"}}>
+              <input type="checkbox" disabled={!seen[d.id]} checked={!!ticked[d.id]} onChange={e=>setTicked(p=>({...p,[d.id]:e.target.checked}))}/> I have read and I agree
+            </label>
+          </div>
+        ))}
+        <button style={{...S.btn,opacity:ready.length===pending.length?1:.5}} disabled={busy||ready.length!==pending.length} onClick={agree}>{busy?"Saving…":"Agree & continue"}</button>
+      </div>
+    </div>
+  );
+}
+
+function EmpDocuments({user, notify}) {
+  const [docs, setDocs] = useState(null);
+  const load = () => GET("/api/documents").then(r=>setDocs(Array.isArray(r)?r:[])).catch(e=>{notify(e.message,"error");setDocs([]);});
+  useEffect(()=>{ load(); },[]);
+  const cats = [...new Set((docs||[]).map(d=>d.category||"Other"))];
+  return (
+    <div style={{padding:20}}>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>Company documents</h2>
+      <p style={{color:C.gr500,fontSize:13.5,marginBottom:16}}>Handbook, leave policy and other rules. You can read them any time.</p>
+      {docs===null&&<p style={{color:C.gr500}}>Loading…</p>}
+      {docs&&!docs.length&&<div style={{background:C.card,borderRadius:18,padding:20,color:C.gr500}}>No documents shared yet.</div>}
+      {cats.map(cat=>(
+        <div key={cat} style={{marginBottom:16}}>
+          <p style={{fontSize:12,fontWeight:800,letterSpacing:.6,color:"#4338ca",textTransform:"uppercase",marginBottom:8}}>{cat}</p>
+          {docs.filter(d=>(d.category||"Other")===cat).map(d=>(
+            <div key={d.id} style={{background:C.card,borderRadius:16,padding:14,marginBottom:8,display:"flex",alignItems:"center",gap:12,boxShadow:"0 2px 10px rgba(15,23,42,.08)"}}>
+              <div style={{flex:1,minWidth:0}}>
+                <p style={{fontWeight:700,fontSize:14.5,color:"#0f172a"}}>{d.title}</p>
+                <p style={{fontSize:12.5,color:d.agreed?"#15803d":d.required?"#b45309":"#475569",fontWeight:600}}>{d.agreed?`Agreed ${fmtDF(d.agreed_at)}`:d.required?"Agreement pending":"For reference"}</p>
+              </div>
+              <button style={{...S.outline,minHeight:40,padding:"0 14px"}} onClick={()=>openDoc(d.id,notify)}>Read</button>
+              {!d.agreed&&d.required&&<button style={{...S.btn,width:"auto",marginTop:0,minHeight:40,padding:"0 14px",fontSize:13.5}} onClick={async()=>{ try{ await openDoc(d.id,notify); if(window.confirm("I have read this document and I agree to it.")){ await POST("/api/documents/"+d.id+"/agree",{}); notify("Recorded ✓"); load(); } }catch(e){notify(e.message,"error");} }}>Agree</button>}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const printContract = c => {
+  const w = window.open("","_blank"); if(!w) return;
+  const esc = t => String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  w.document.write(`<html><head><title>${esc(c.title)}</title><style>body{font-family:Poppins,Arial,sans-serif;max-width:780px;margin:30px auto;padding:0 20px;color:#0f172a;line-height:1.55}h1{font-size:22px;text-align:center}pre{white-space:pre-wrap;font-family:inherit;font-size:14px}.sig{display:flex;gap:40px;margin-top:40px}.sig div{flex:1}.sig img{height:70px;display:block}.line{border-top:1px solid #0f172a;margin-top:4px;padding-top:4px;font-size:13px}</style></head><body><h1>${esc(c.title)}</h1><pre>${esc(c.body)}</pre><div class="sig"><div>${c.admin_signature?`<img src="${c.admin_signature}"/>`:"<div style='height:70px'></div>"}<div class="line">For the Company: ${esc(c.admin_name)}<br/>${c.admin_signed_at?new Date(c.admin_signed_at).toLocaleString("en-IN"):""}</div></div><div>${c.employee_signature?`<img src="${c.employee_signature}"/>`:"<div style='height:70px'></div>"}<div class="line">Employee: ${esc(c.employee_sign_name||c.employee_name)}<br/>${c.employee_signed_at?new Date(c.employee_signed_at).toLocaleString("en-IN"):"Not yet signed"}</div></div></div><script>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  w.document.close();
+};
+const CONTRACT_STATUS = {pending_employee:["Awaiting employee","#b45309","#fef3c7"],signed:["Signed by both","#15803d","#dcfce7"],cancelled:["Cancelled","#be123c","#ffe4e6"]};
+
+function ContractView({c, onClose, onSigned, notify, canSign}) {
+  const [sig, setSig] = useState(null); const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false);
+  const st = CONTRACT_STATUS[c.status]||CONTRACT_STATUS.pending_employee;
+  const sign = async () => {
+    setBusy(true);
+    try { await POST("/api/contracts/"+c.id+"/sign",{signature:sig,name:c.employee_name}); notify("Contract signed ✓"); onSigned&&onSigned(); }
+    catch(e) { notify(e.message,"error"); setBusy(false); }
+  };
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(15,18,64,.7)",zIndex:350,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+      <div style={{background:"#fff",borderRadius:20,padding:18,width:"100%",maxWidth:680,maxHeight:"94vh",overflowY:"auto"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+          <p style={{flex:1,fontWeight:800,fontSize:17,color:"#0f172a"}}>{c.title}</p>
+          <span style={{background:st[2],color:st[1],fontSize:12,fontWeight:700,padding:"4px 10px",borderRadius:20}}>{st[0]}</span>
+        </div>
+        <pre style={{whiteSpace:"pre-wrap",fontFamily:"inherit",fontSize:13.5,lineHeight:1.6,color:"#0f172a",background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:12,padding:14,maxHeight:"44vh",overflowY:"auto"}}>{c.body}</pre>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginTop:12}}>
+          <div><p style={{fontSize:12,color:"#475569",fontWeight:700}}>Company</p>{c.admin_signature&&<img src={c.admin_signature} alt="" style={{height:56,display:"block"}}/>}<p style={{fontSize:12.5,color:"#0f172a"}}>{c.admin_name}</p></div>
+          <div><p style={{fontSize:12,color:"#475569",fontWeight:700}}>Employee</p>{c.employee_signature?<img src={c.employee_signature} alt="" style={{height:56,display:"block"}}/>:<p style={{fontSize:12.5,color:"#94a3b8",height:56}}>Not signed yet</p>}<p style={{fontSize:12.5,color:"#0f172a"}}>{c.employee_signed_at?fmtDF(c.employee_signed_at):c.employee_name}</p></div>
+        </div>
+        {canSign&&c.status==="pending_employee"&&(
+          <div style={{marginTop:14,borderTop:"1px solid #e2e8f0",paddingTop:14}}>
+            <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:13.5,color:"#0f172a",marginBottom:10}}><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)} style={{marginTop:3}}/> I have read this contract and agree to its terms.</label>
+            <SignaturePad onChange={setSig}/>
+            <button style={{...S.btn,opacity:agree&&sig?1:.5}} disabled={!agree||!sig||busy} onClick={sign}>{busy?"Signing…":"Sign contract"}</button>
+          </div>
+        )}
+        <div style={{display:"flex",gap:8,marginTop:12}}>
+          <button style={{...S.outline,flex:1,minHeight:44}} onClick={()=>printContract(c)}>Print / Save PDF</button>
+          <button style={{...S.outline,flex:1,minHeight:44}} onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EmpContracts({user, notify}) {
+  const [list, setList] = useState(null); const [open, setOpen] = useState(null);
+  const load = () => GET("/api/contracts").then(r=>setList(Array.isArray(r)?r:[])).catch(e=>{notify(e.message,"error");setList([]);});
+  useEffect(()=>{ load(); },[]);
+  const show = async id => { try { setOpen(await GET("/api/contracts/"+id)); } catch(e) { notify(e.message,"error"); } };
+  return (
+    <div style={{padding:20}}>
+      <h2 style={{color:C.g800,fontSize:22,fontWeight:700,marginBottom:4}}>My contracts</h2>
+      <p style={{color:C.gr500,fontSize:13.5,marginBottom:16}}>Read, sign and keep your employment contracts here.</p>
+      {list===null&&<p style={{color:C.gr500}}>Loading…</p>}
+      {list&&!list.length&&<div style={{background:C.card,borderRadius:18,padding:20,color:C.gr500}}>No contracts yet.</div>}
+      {(list||[]).map(c=>{ const st=CONTRACT_STATUS[c.status]||CONTRACT_STATUS.pending_employee; return(
+        <div key={c.id} onClick={()=>show(c.id)} style={{background:C.card,borderRadius:16,padding:14,marginBottom:8,display:"flex",alignItems:"center",gap:12,cursor:"pointer",boxShadow:"0 2px 10px rgba(15,23,42,.08)"}}>
+          <div style={{flex:1}}><p style={{fontWeight:700,fontSize:14.5,color:"#0f172a"}}>{c.title}</p><p style={{fontSize:12.5,color:"#475569"}}>{fmtDF(c.created_at)}</p></div>
+          <span style={{background:st[2],color:st[1],fontSize:12,fontWeight:700,padding:"4px 10px",borderRadius:20}}>{c.status==="pending_employee"?"Sign now":st[0]}</span>
+        </div>); })}
+      {open&&<ContractView c={open} canSign notify={notify} onClose={()=>setOpen(null)} onSigned={()=>{setOpen(null);load();}}/>}
+    </div>
+  );
+}
+
+function EmpProfileDetails({user, notify}) {
+  const [f, setF] = useState(null); const [saving, setSaving] = useState(false);
+  const set = (k,v) => setF(p=>({...p,[k]:v}));
+  useEffect(()=>{ GET("/api/me/profile").then(r=>setF({...r,dob:r.dob?String(r.dob).split("T")[0]:""})).catch(e=>{notify("Could not load saved details: "+e.message+" (server may need redeploy)","error");setF({});}); },[]);
+  if(!f) return <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:16,color:C.gr500}}>Loading details…</div>;
+  const save = async () => {
+    setSaving(true);
+    try {
+      const b = {}; ["aadhaar_no","pan_no","dob","father_name","personal_email","blood_group","address","emergency_contact_name","emergency_contact_no","bank_name","bank_account_no","bank_ifsc"].forEach(k=>b[k]=f[k]||"");
+      await PATCH("/api/me/profile", b); notify("Details saved ✓");
+    } catch(e) { notify(e.message,"error"); } finally { setSaving(false); }
+  };
+  const fld = (k,l,ph,extra) => (
+    <div style={{marginBottom:12}}><label style={S.label}>{l}</label>
+      <input style={S.input} value={f[k]||""} placeholder={ph||""} onChange={e=>set(k,e.target.value)} {...(extra||{})}/></div>
+  );
+  return (
+    <div style={{background:C.card,borderRadius:20,padding:20,marginBottom:16,boxShadow:"0 2px 10px rgba(15,23,42,.10)"}}>
+      <p style={{color:C.g800,fontWeight:700,fontSize:15,marginBottom:4}}>My details</p>
+      <p style={{color:C.gr500,fontSize:12.5,marginBottom:14}}>Keep these up to date. Only you and HR can see them.</p>
+      <div style={{marginBottom:14}}><PhotoPicker empId={user.id} photo={f.photo} g={f.gender} size={60} notify={notify} onDone={d=>set("photo",d)}/></div>
+      {fld("aadhaar_no","Aadhaar number","12 digits",{inputMode:"numeric",maxLength:14})}
+      {fld("pan_no","PAN number","ABCDE1234F",{maxLength:10,style:{...S.input,textTransform:"uppercase"}})}
+      <div style={{marginBottom:12}}><label style={S.label}>Date of birth</label><input type="date" style={S.input} value={f.dob||""} onChange={e=>set("dob",e.target.value)}/></div>
+      {fld("father_name","Father / spouse name")}
+      {fld("personal_email","Email","name@example.com",{type:"email"})}
+      <div style={{marginBottom:12}}><label style={S.label}>Blood group</label>
+        <select style={S.select} value={f.blood_group||""} onChange={e=>set("blood_group",e.target.value)}><option value="">Select</option>{["A+","A-","B+","B-","O+","O-","AB+","AB-"].map(b=><option key={b}>{b}</option>)}</select></div>
+      <div style={{marginBottom:12}}><label style={S.label}>Address</label><textarea style={{...S.input,minHeight:80,fontFamily:"inherit"}} value={f.address||""} onChange={e=>set("address",e.target.value)}/></div>
+      {fld("emergency_contact_name","Emergency contact name")}
+      {fld("emergency_contact_no","Emergency contact number","10 digits",{inputMode:"numeric",maxLength:10})}
+      <p style={{color:C.g800,fontWeight:700,fontSize:14,margin:"16px 0 10px"}}>Bank details for salary</p>
+      {fld("bank_name","Bank name")}
+      {fld("bank_account_no","Account number",null,{inputMode:"numeric"})}
+      {fld("bank_ifsc","IFSC code","SBIN0001234",{maxLength:11,style:{...S.input,textTransform:"uppercase"}})}
+      <button style={S.btn} disabled={saving} onClick={save}>{saving?"Saving…":"Save details"}</button>
+    </div>
+  );
+}
+
+const DOC_CATS = ["Handbook","Leave policy","Code of conduct","Safety / hygiene","Other"];
+function AdminDocuments({user, notify, activeOrgId}) {
+  const [docs, setDocs] = useState([]); const [f, setF] = useState({title:"",category:"Handbook",required:true,file:null}); const [busy, setBusy] = useState(false); const [acks, setAcks] = useState(null);
+  const load = () => GET("/api/documents",{org_id:activeOrgId}).then(r=>setDocs(Array.isArray(r)?r:[])).catch(e=>notify(e.message,"error"));
+  useEffect(()=>{ load(); },[activeOrgId]);
+  const upload = async () => {
+    if(!f.title||!f.file) return notify("Add a title and choose a PDF or image","error");
+    setBusy(true);
+    try { const data = await fileToDataUrl(f.file);
+      await POST("/api/documents?org_id="+(activeOrgId||""),{title:f.title,category:f.category,required:f.required,filename:f.file.name,mime:f.file.type,data});
+      setF({title:"",category:"Handbook",required:true,file:null}); notify("Uploaded ✓ — staff will be asked to agree"); load();
+    } catch(e) { notify(e.message,"error"); } finally { setBusy(false); }
+  };
+  const replaceFile = async (d, file) => { if(!file) return; try { const data=await fileToDataUrl(file); await PATCH("/api/documents/"+d.id,{data,filename:file.name,mime:file.type}); notify("New version uploaded — everyone must agree again"); load(); } catch(e){ notify(e.message,"error"); } };
+  const showAcks = async d => { try { setAcks({doc:d,rows:await GET("/api/documents/"+d.id+"/acks")}); } catch(e) { notify(e.message,"error"); } };
+  return (
+    <div style={{padding:"4px 0"}}>
+      <div style={{background:"#fff",borderRadius:20,padding:20,marginBottom:16,boxShadow:"0 2px 10px rgba(15,23,42,.10)"}}>
+        <p style={{fontWeight:700,fontSize:16,color:"#0f172a",marginBottom:4}}>Upload a document</p>
+        <p style={{fontSize:13,color:"#475569",marginBottom:12}}>Handbook, leave policy, rules. PDF or image, up to about 6 MB. Staff can read it any time and must agree.</p>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+          <div><label style={S.label}>Title</label><input style={S.input} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder="Employee handbook 2027"/></div>
+          <div><label style={S.label}>Type</label><select style={S.select} value={f.category} onChange={e=>setF(p=>({...p,category:e.target.value}))}>{DOC_CATS.map(c=><option key={c}>{c}</option>)}</select></div>
+          <div><label style={S.label}>File</label><input type="file" accept="application/pdf,image/*" onChange={e=>setF(p=>({...p,file:e.target.files[0]||null}))} style={{...S.input,padding:10}}/></div>
+        </div>
+        <label style={{display:"flex",gap:8,alignItems:"center",margin:"12px 0",fontSize:14,color:"#0f172a",fontWeight:600}}><input type="checkbox" checked={f.required} onChange={e=>setF(p=>({...p,required:e.target.checked}))}/> Staff must read and agree</label>
+        <button style={S.btn} disabled={busy} onClick={upload}>{busy?"Uploading…":"Upload document"}</button>
+      </div>
+      {docs.map(d=>(
+        <div key={d.id} style={{background:"#fff",borderRadius:16,padding:14,marginBottom:8,boxShadow:"0 2px 10px rgba(15,23,42,.08)",display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,opacity:d.active?1:.55}}>
+          <div style={{flex:"1 1 200px",minWidth:0}}>
+            <p style={{fontWeight:700,fontSize:14.5,color:"#0f172a"}}>{d.title} <span style={{fontSize:11.5,color:"#475569",fontWeight:600}}>v{d.version}</span></p>
+            <p style={{fontSize:12.5,color:"#475569"}}>{d.category} · {d.required?"Agreement required":"Reference only"}{d.active?"":" · Hidden"}</p>
+          </div>
+          <button style={{...S.outline,minHeight:38,padding:"0 12px"}} onClick={()=>openDoc(d.id,notify)}>View</button>
+          {d.required&&<button style={{...S.outline,minHeight:38,padding:"0 12px"}} onClick={()=>showAcks(d)}>Agreed: {d.agreed_count}</button>}
+          <label style={{...S.outline,minHeight:38,padding:"0 12px",display:"inline-flex",alignItems:"center",cursor:"pointer"}}>New version<input type="file" accept="application/pdf,image/*" style={{display:"none"}} onChange={e=>{replaceFile(d,e.target.files[0]);e.target.value="";}}/></label>
+          <button style={{...S.outline,minHeight:38,padding:"0 12px"}} onClick={async()=>{ await PATCH("/api/documents/"+d.id,{active:!d.active}); load(); }}>{d.active?"Hide":"Show"}</button>
+          <button style={{...S.outline,minHeight:38,padding:"0 12px",color:"#be123c",borderColor:"#fda4af"}} onClick={async()=>{ if(window.confirm("Delete this document?")){ await fetchDel(d.id); } }}>Delete</button>
+        </div>
+      ))}
+      {acks&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(15,18,64,.7)",zIndex:350,display:"flex",alignItems:"center",justifyContent:"center",padding:12}} onClick={()=>setAcks(null)}>
+          <div style={{background:"#fff",borderRadius:20,padding:18,width:"100%",maxWidth:480,maxHeight:"85vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
+            <p style={{fontWeight:800,fontSize:16,marginBottom:10}}>{acks.doc.title}: who agreed</p>
+            {acks.rows.map(r=>(<div key={r.id} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid #f1f5f9",fontSize:14}}><span>{r.name}<span style={{color:"#475569",fontSize:12}}> · {r.branch_name||""}</span></span><span style={{fontWeight:700,color:r.agreed_at?"#15803d":"#b45309"}}>{r.agreed_at?fmtDF(r.agreed_at):"Pending"}</span></div>))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  async function fetchDel(id){ try{ await api("DELETE","/api/documents/"+id); notify("Deleted"); load(); }catch(e){ notify(e.message,"error"); } }
+}
+
+const buildContract = ({company, emp, designation, salary, start, end}) => {
+  const d = v => v?fmtDF(v):"____________";
+  return `EMPLOYMENT AGREEMENT
+
+This Agreement is made on ${fmtDF(today())} between ${company||"the Company"} ("the Company") and ${emp.name||"____"}${emp.father_name?`, S/o or D/o or W/o ${emp.father_name}`:""}, residing at ${emp.address||"____________"} ("the Employee").
+Aadhaar: ${emp.aadhaar_no||"____________"}   PAN: ${emp.pan_no||"____________"}   Phone: ${emp.phone||"____________"}
+
+1. POSITION
+The Employee is appointed as ${designation||"____________"}${emp.branch_name?` at the ${emp.branch_name} branch`:""}, reporting to the manager assigned by the Company. The Company may reasonably change duties or location in line with business needs.
+
+2. COMMENCEMENT AND TERM
+Employment begins on ${d(start)}${end?` and continues until ${d(end)}, unless ended earlier under clause 9 or renewed in writing`:" and continues until ended under clause 9"}. The first three months are a probation period.
+
+3. SALARY
+The Employee will be paid a monthly salary of Rs. ${salary?Number(salary).toLocaleString("en-IN"):"________"}, paid by bank transfer${emp.bank_account_no?` to account ending ${String(emp.bank_account_no).slice(-4)}`:""}, less statutory deductions, and less deductions for late arrival, absence, missed check-out and other items as set out in the Company's attendance and payroll policy. Overtime and bonus are paid only as approved in writing or in the app.
+
+4. WORKING HOURS AND ATTENDANCE
+Working hours follow the shift assigned in the attendance app. The Employee must mark attendance honestly through the approved method (QR with location, or the store computer with selfie). Marking attendance for another person without approval is misconduct.
+
+5. LEAVE
+Leave is governed by the Company's leave policy as published in the app, which forms part of this Agreement.
+
+6. CONDUCT, FOOD SAFETY AND HYGIENE
+The Employee will follow the Company handbook, food safety and hygiene rules, and lawful instructions of supervisors, and will treat customers and colleagues with respect.
+
+7. CONFIDENTIALITY
+The Employee will keep confidential all recipes, supplier terms, pricing, customer data and business information, during and after employment.
+
+8. COMPANY PROPERTY
+All equipment, stock and materials remain Company property and must be returned on leaving. Loss or damage through negligence may be recovered as permitted by law.
+
+9. TERMINATION
+Either party may end this Agreement by giving 30 days written notice (7 days during probation), or pay in lieu of notice. The Company may end employment without notice for serious misconduct such as theft, fraud, violence, or repeated falsification of attendance.
+
+10. GENERAL
+This Agreement, with the Company handbook and policies, is the entire agreement. Changes must be in writing. The laws of India apply and the courts at the Company's registered location have jurisdiction.
+
+Both parties have read and agree to this Agreement and sign it electronically in the app.`;
+};
+
+function AdminContracts({user, notify, activeOrgId}) {
+  const [list, setList] = useState([]); const [emps, setEmps] = useState([]); const [open, setOpen] = useState(null); const [form, setForm] = useState(null); const [busy, setBusy] = useState(false); const [sig, setSig] = useState(null);
+  const load = () => GET("/api/contracts",{org_id:activeOrgId}).then(r=>setList(Array.isArray(r)?r:[])).catch(e=>notify(e.message,"error"));
+  useEffect(()=>{ load(); GET("/api/employees",{org_id:activeOrgId}).then(e=>setEmps((e||[]).filter(x=>x.is_active!==false&&(x.status||"active")==="active"&&x.role!=="super_admin"))).catch(()=>{}); },[activeOrgId]);
+  const pick = async id => {
+    if(!id) return setForm(null);
+    try {
+      const p = await GET("/api/employees/"+id+"/profile");
+      const designation = p.designation||"", salary = p.salary||"", start = p.date_of_joining?String(p.date_of_joining).split("T")[0]:today();
+      setForm({employee_id:id,p,title:"Employment Agreement — "+p.name,designation,salary,start,end:"",body:buildContract({company:p.org_name,emp:p,designation,salary,start,end:""})});
+    } catch(e) { notify(e.message,"error"); }
+  };
+  const rebuild = (k,v) => setForm(f=>{ const n={...f,[k]:v}; n.body=buildContract({company:f.p.org_name,emp:f.p,designation:n.designation,salary:n.salary,start:n.start,end:n.end}); return n; });
+  const create = async () => {
+    setBusy(true);
+    try { await POST("/api/contracts",{employee_id:form.employee_id,title:form.title,body:form.body,designation:form.designation,salary:form.salary||null,start_date:form.start||null,end_date:form.end||null,admin_signature:sig,admin_name:user.name});
+      notify("Contract sent to employee ✓"); setForm(null); setSig(null); load();
+    } catch(e) { notify(e.message,"error"); } finally { setBusy(false); }
+  };
+  const show = async id => { try { setOpen(await GET("/api/contracts/"+id)); } catch(e) { notify(e.message,"error"); } };
+  return (
+    <div style={{padding:"4px 0"}}>
+      <div style={{background:"#fff",borderRadius:20,padding:20,marginBottom:16,boxShadow:"0 2px 10px rgba(15,23,42,.10)"}}>
+        <p style={{fontWeight:700,fontSize:16,color:"#0f172a",marginBottom:10}}>New contract</p>
+        <label style={S.label}>Employee</label>
+        <select style={S.select} value={form?.employee_id||""} onChange={e=>pick(e.target.value)}><option value="">Choose employee</option>{emps.map(e=><option key={e.id} value={e.id}>{e.name} · {e.designation||""}</option>)}</select>
+        {form&&(<>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:12,marginTop:12}}>
+            <div><label style={S.label}>Title</label><input style={S.input} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/></div>
+            <div><label style={S.label}>Designation</label><input style={S.input} value={form.designation} onChange={e=>rebuild("designation",e.target.value)}/></div>
+            <div><label style={S.label}>Monthly salary (Rs)</label><input style={S.input} inputMode="numeric" value={form.salary} onChange={e=>rebuild("salary",e.target.value)}/></div>
+            <div><label style={S.label}>Start date</label><input type="date" style={S.input} value={form.start} onChange={e=>rebuild("start",e.target.value)}/></div>
+            <div><label style={S.label}>End date (optional)</label><input type="date" style={S.input} value={form.end} onChange={e=>rebuild("end",e.target.value)}/></div>
+          </div>
+          {(!form.p.aadhaar_no||!form.p.address)&&<p style={{fontSize:12.5,color:"#b45309",marginTop:10}}>This employee has not filled Aadhaar or address yet. Ask them to update My details, or edit the text below.</p>}
+          <label style={{...S.label,marginTop:12}}>Contract text (you can edit)</label>
+          <textarea style={{...S.input,minHeight:320,fontFamily:"inherit",lineHeight:1.5}} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))}/>
+          <label style={{...S.label,marginTop:12}}>Your signature (for the Company)</label>
+          <SignaturePad onChange={setSig}/>
+          <button style={{...S.btn,opacity:sig?1:.5}} disabled={!sig||busy} onClick={create}>{busy?"Sending…":"Sign and send to employee"}</button>
+        </>)}
+      </div>
+      {list.map(c=>{ const st=CONTRACT_STATUS[c.status]||CONTRACT_STATUS.pending_employee; return(
+        <div key={c.id} style={{background:"#fff",borderRadius:16,padding:14,marginBottom:8,boxShadow:"0 2px 10px rgba(15,23,42,.08)",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <div style={{flex:"1 1 200px"}}><p style={{fontWeight:700,fontSize:14.5,color:"#0f172a"}}>{c.employee_name}</p><p style={{fontSize:12.5,color:"#475569"}}>{c.title} · {fmtDF(c.created_at)}</p></div>
+          <span style={{background:st[2],color:st[1],fontSize:12,fontWeight:700,padding:"4px 10px",borderRadius:20}}>{st[0]}</span>
+          <button style={{...S.outline,minHeight:38,padding:"0 12px"}} onClick={()=>show(c.id)}>View</button>
+          {c.status==="pending_employee"&&<button style={{...S.outline,minHeight:38,padding:"0 12px",color:"#be123c",borderColor:"#fda4af"}} onClick={async()=>{ if(window.confirm("Cancel this contract?")){ try{ await POST("/api/contracts/"+c.id+"/cancel",{}); load(); }catch(e){notify(e.message,"error");} } }}>Cancel</button>}
+        </div>); })}
+      {!list.length&&<p style={{color:"#475569",fontSize:14}}>No contracts yet.</p>}
+      {open&&<ContractView c={open} notify={notify} onClose={()=>setOpen(null)}/>}
     </div>
   );
 }
@@ -1268,7 +1628,8 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
       ...(isSA?[{k:"sa_orgs",l:"Organisations",ic:"building-2"}]:[]),
       {k:"adm_home",l:"Dashboard",ic:"house"},{k:"adm_daily",l:"Live board",ic:"zap"},{k:"adm_calendar",l:"Calendar",ic:"calendar-days"}]},
     {id:"people",label:"People",ic:"users",items:[
-      {k:"adm_staff",l:"Staff",ic:"users"},{k:"adm_hierarchy",l:"Hierarchy",ic:"landmark"},{k:"adm_shifts",l:"Shifts",ic:"clock"}]},
+      {k:"adm_staff",l:"Staff",ic:"users"},{k:"adm_hierarchy",l:"Hierarchy",ic:"landmark"},{k:"adm_shifts",l:"Shifts",ic:"clock"},
+      ...(isSA||isOA?[{k:"adm_docs",l:"Documents",ic:"file-text"},{k:"adm_contracts",l:"Contracts",ic:"briefcase"}]:[])]},
     {id:"attendance",label:"Attendance",ic:"calendar-check",items:[
       {k:"adm_att_table",l:"Table",ic:"list-checks"},{k:"adm_override",l:"Override",ic:"sliders-horizontal"},
       {k:"adm_approvals",l:"Approvals",ic:"circle-check"},{k:"adm_leave_hist",l:"Leaves",ic:"notebook-pen"}]},
@@ -1287,6 +1648,8 @@ function AdminApp({user, notify, page, setPage, activeOrgId, setActiveOrgId, onL
     sa_orgs: <SuperAdminOrgs notify={notify} setActiveOrgId={setActiveOrgId} setPage={setPage} activeOrgId={activeOrgId}/>,
     adm_home: <AdminHome user={user} notify={notify} activeOrgId={activeOrgId} setPage={setPage}/>,
     adm_staff: <AdminStaff user={user} notify={notify} activeOrgId={activeOrgId}/>,
+    adm_docs: <div style={{padding:20}}><AdminDocuments user={user} notify={notify} activeOrgId={activeOrgId}/></div>,
+    adm_contracts: <div style={{padding:20}}><AdminContracts user={user} notify={notify} activeOrgId={activeOrgId}/></div>,
     adm_shifts: <AdminShifts user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_override: <AdminOverride user={user} notify={notify} activeOrgId={activeOrgId}/>,
     adm_approvals: <><CheckoutApprovals user={user} notify={notify} activeOrgId={activeOrgId}/><AdminApprovals user={user} notify={notify} activeOrgId={activeOrgId}/></>,
