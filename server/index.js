@@ -168,29 +168,16 @@ app.get('/health', async (_, res) => {
 // AUTH
 // ============================================================
 
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    const { phone, password } = req.body;
-    if (!phone || !password)
-      return res.status(400).json({ error: 'Phone and password required' });
-
-    const { rows } = await db(
-      `SELECT u.*, o.name AS org_name, o.code AS org_code, b.name AS branch_name,
+const LOGIN_SQL = `SELECT u.*, o.name AS org_name, o.code AS org_code, b.name AS branch_name,
              jc.name AS job_category_name, jc.working_days_type AS cat_working_days,
              jc.cl_per_month, jc.sl_per_month, jc.sunday_off, jc.sunday_off
        FROM users u
        LEFT JOIN organizations o ON o.id = u.org_id
        LEFT JOIN branches b ON b.id = u.branch_id
-       LEFT JOIN job_categories jc ON jc.id = u.job_category_id
-       WHERE u.phone = $1 AND u.is_active = true`,
-      [phone]
-    );
-    if (!rows[0]) return res.status(401).json({ error: 'Invalid credentials' });
+       LEFT JOIN job_categories jc ON jc.id = u.job_category_id`;
 
-    const valid = await bcrypt.compare(password, rows[0].password_hash);
-    if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
-
-    const u = rows[0];
+// What the app receives after any successful login
+async function loginResult(u) {
     const token = jwt.sign(
       { id: u.id, org_id: u.org_id, branch_id: u.branch_id, role: u.role, name: u.name },
       process.env.JWT_SECRET,
@@ -199,7 +186,7 @@ app.post('/api/auth/login', async (req, res) => {
 
     await db('UPDATE users SET last_login_at = now() WHERE id = $1', [u.id]);
 
-    res.json({
+    return {
       token,
       user: {
         id: u.id, name: u.name, phone: u.phone, role: u.role,
@@ -211,7 +198,68 @@ app.post('/api/auth/login', async (req, res) => {
         date_of_joining: u.date_of_joining,
         sunday_off: u.sunday_off, gender: u.gender, photo: u.photo, is_field: u.is_field, kiosk_ok: u.kiosk_ok,
       },
-    });
+    };
+}
+
+// ── SMART ERP (one login) ─────────────────────────────────────
+// Off unless both are set in Railway:
+//   SMART_ERP_URL  the address of Smart ERP (more than one: separate with commas)
+//   SMART_ERP_ORG  the company here that Smart ERP belongs to (its name or code). Other companies can never be opened.
+const ERP_HOMES = (process.env.SMART_ERP_URL || '').split(',').map(s => { try { const u = new URL(s.trim()); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; } }).filter(Boolean);
+const ERP_ORG = (process.env.SMART_ERP_ORG || '').trim();
+const ERP_API = process.env.SMART_ERP_API || 'https://us-central1-salad-inventory-sales-tracker.cloudfunctions.net/smartErp';
+// Which logins here each Smart ERP role may open. The Super Admin login opens only for a Smart ERP Super Admin.
+const ERP_ROLES = { staff: ['employee'], manager: ['branch_admin'], admin: ['org_admin'] };
+const ROLE_NAME = { employee: 'Employee', branch_admin: 'Branch Manager', org_admin: 'Org Admin', super_admin: 'Super Admin' };
+const erpTries = new Map();
+setInterval(() => erpTries.clear(), 15 * 60000).unref();
+
+app.post('/api/auth/erp', async (req, res) => {
+  try {
+    if (!ERP_HOMES.length || !ERP_ORG) return res.status(404).json({ error: 'One login is not switched on for Attendance yet.' });
+    const { code, from } = req.body || {};
+    if (!ERP_HOMES.includes(from)) return res.status(403).json({ error: 'Open Attendance from Smart ERP.' });
+    const fail = (status, error) => res.status(status).json({ error, home: from });
+    const ip = String(req.headers['x-forwarded-for'] || req.ip).split(',')[0].trim(); // a whole kitchen can share one address, so the limit is high
+    erpTries.set(ip, (erpTries.get(ip) || 0) + 1);
+    if (erpTries.get(ip) > 300) return fail(429, 'Too many tries. Please wait 15 minutes.');
+    if (typeof code !== 'string' || code.length > 300) return fail(400, 'This login link is not valid. Open the app from Smart ERP again.');
+    let reply;
+    try {
+      const r = await fetch(ERP_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ data: { action: 'redeem', data: { app: 'attendance', code } } }) });
+      reply = await r.json();
+    } catch (e) { console.error('smart erp', e.message, e.cause?.code || ''); return fail(502, 'Could not reach Smart ERP. Please try again.'); }
+    const p = reply?.result?.person;
+    if (!p) return fail(401, reply?.error?.message || 'This login link has expired. Open the app from Smart ERP again.');
+    const d = String(p.phone || '').replace(/\D/g, '');
+    const ten = d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d;
+    if (ten.length < 8) return fail(403, 'Your Smart ERP login has no phone number.');
+    const org = (await db('SELECT id FROM organizations WHERE lower(name) = lower($1) OR lower(code) = lower($1)', [ERP_ORG])).rows;
+    if (org.length !== 1) return fail(500, 'SMART_ERP_ORG in Railway does not match one company here. Use the exact company name.');
+    const { rows } = await db(`${LOGIN_SQL} WHERE regexp_replace(u.phone, '\\D', '', 'g') = ANY($1::text[]) AND u.is_active = true AND (u.org_id = $2 OR u.role = 'super_admin')`,
+      [[ten, '91' + ten, '0' + ten], org[0].id]);
+    if (!rows.length) return fail(403, `No active login in Attendance uses ${ten}. Ask your Super Admin to add it.`);
+    if (rows.length > 1) return fail(409, `More than one login in Attendance uses ${ten}. Ask your Super Admin to remove the extra one.`);
+    if (!p.isSuper && !(ERP_ROLES[p.role] || []).includes(rows[0].role))
+      return fail(403, `Your role in Attendance is ${ROLE_NAME[rows[0].role] || rows[0].role}, which does not match your Smart ERP role. Ask your Super Admin to correct it.`);
+    res.json({ ...(await loginResult(rows[0])), home: from });
+  } catch (e) { console.error('ERP login error:', e); res.status(500).json({ error: 'Server error. Please try again.', home: ERP_HOMES.includes(req.body?.from) ? req.body.from : undefined }); }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { phone, password } = req.body;
+    if (!phone || !password)
+      return res.status(400).json({ error: 'Phone and password required' });
+
+    const { rows } = await db(`${LOGIN_SQL} WHERE u.phone = $1 AND u.is_active = true`, [phone]);
+    if (!rows[0]) return res.status(401).json({ error: 'Invalid credentials' });
+
+    const valid = await bcrypt.compare(password, rows[0].password_hash);
+    if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
+
+    res.json(await loginResult(rows[0]));
   } catch (e) {
     console.error('Login error:', e);
     res.status(500).json({ error: 'Server error' });
